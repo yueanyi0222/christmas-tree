@@ -336,7 +336,7 @@
       bg.width = w;
       bg.height = h;
       const g = bg.getContext("2d");
-      const horizonY = Math.floor(h * (portrait ? 0.86 : 0.85));
+      const horizonY = Math.floor(h * (portrait ? 0.89 : 0.88));
       g.fillStyle = "#000000";
       g.fillRect(0, 0, w, h);
 
@@ -409,7 +409,7 @@
     }
 
     function drawSkyAndMeteors(time, dt) {
-      const limitY = baseH * (isPortrait ? 0.80 : 0.78);
+      const limitY = baseH * (isPortrait ? 0.83 : 0.81);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       for (const s of skyStars) {
@@ -479,7 +479,7 @@
       ctx.restore();
     }
 
-    const treeParticles = Array.from({ length: 4600 }, () => {
+    const treeParticles = Array.from({ length: 5000 }, () => {
       const t = Math.pow(Math.random(), 0.94);
       const h = 1.0 - t;
       const bough = Math.pow(0.5 + 0.5 * Math.sin(t * 14.0 * Math.PI * 2), 1.6);
@@ -493,8 +493,8 @@
       return { t, h, bough, isRim, pathCoord, angle, radial, sprite, speed: 0.14 + Math.random() * 0.1, phase: Math.random() * Math.PI * 2 };
     });
 
-    const ornaments = Array.from({ length: 44 }, (_, i) => {
-      const t = 0.16 + (i / 44) * 0.80;
+    const ornaments = Array.from({ length: 48 }, (_, i) => {
+      const t = 0.15 + (i / 48) * 0.81;
       const h = 1.0 - t;
       const angle = i * 2.39996;
       const spiralPhase = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
@@ -550,10 +550,10 @@
     }
 
     const sideClouds = [
-      makeGiftCloud(-196, 52, 32, 26, S_RED, S_GOLD, 0.25),
-      makeGiftCloud(196,  52, 32, 26, S_GOLD, S_WHITE, 0.32),
-      makeCandyCloud("cane",     -148, 78, -0.16, S_RED, 0.38),
-      makeCandyCloud("umbrella",  148, 78,  0.16, S_CYAN, 0.44)
+      makeGiftCloud(-225, 52, 34, 28, S_RED, S_GOLD, 0.25),
+      makeGiftCloud(225,  52, 34, 28, S_GOLD, S_WHITE, 0.32),
+      makeCandyCloud("cane",     -168, 78, -0.16, S_RED, 0.38),
+      makeCandyCloud("umbrella",  168, 78,  0.16, S_CYAN, 0.44)
     ];
 
     const groundRings = [];
@@ -665,9 +665,9 @@
       drawSkyAndMeteors(time, dt);
 
       const cx = baseW * 0.5;
-      const baseY = baseH * (isPortrait ? 0.87 : 0.89);
-      const treeH = isPortrait ? 515 : 448;
-      const maxR = isPortrait ? 265 : 255;
+      const baseY = baseH * (isPortrait ? 0.91 : 0.92);
+      const treeH = isPortrait ? 620 : 515;
+      const maxR = isPortrait ? 290 : 282;
       const pose = getStarPose(time, cx, baseY, treeH, maxR);
       const sweepFront = pose.hNorm;
 
