@@ -55,12 +55,12 @@
       return c;
     }
 
-    const GLOW_ICE_SM = makeGlowSprite(6, "220,242,255", "75,165,255", 0.45);
-    const GLOW_ICE_MD = makeGlowSprite(10, "240,250,255", "85,180,255", 0.55);
-    const GLOW_WHITE_LG = makeGlowSprite(16, "255,255,255", "145,215,255", 0.65);
-    const GLOW_GOLD = makeGlowSprite(11, "255,244,205", "245,160,45", 0.85);
-    const GLOW_RED = makeGlowSprite(10, "255,220,225", "225,65,85", 0.85);
-    const GLOW_GREEN = makeGlowSprite(10, "215,255,235", "55,195,125", 0.85);
+    const GLOW_ICE_SM = makeGlowSprite(6, "220,242,255", "75,165,255", 0.42);
+    const GLOW_ICE_MD = makeGlowSprite(10, "240,250,255", "85,180,255", 0.48);
+    const GLOW_WHITE_LG = makeGlowSprite(16, "255,255,255", "145,215,255", 0.42);
+    const GLOW_GOLD = makeGlowSprite(11, "255,244,205", "245,160,45", 0.82);
+    const GLOW_RED = makeGlowSprite(10, "255,220,225", "225,65,85", 0.82);
+    const GLOW_GREEN = makeGlowSprite(10, "215,255,235", "55,195,125", 0.82);
 
     const STAR_TURNS = 3.5;
     const CLIMB_DURATION = 5.4;
@@ -269,16 +269,16 @@
       };
     }
 
-    function drawSparkleRay(cx, cy, length, thickness, angle, alpha) {
+    function drawHexRay(cx, cy, length, thickness, angle, alpha) {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(angle);
       const grad = ctx.createLinearGradient(-length, 0, length, 0);
-      grad.addColorStop(0, "rgba(125, 208, 255, 0)");
-      grad.addColorStop(0.35, `rgba(160, 228, 255, ${alpha * 0.45})`);
-      grad.addColorStop(0.5, `rgba(255, 255, 255, ${alpha})`);
-      grad.addColorStop(0.65, `rgba(160, 228, 255, ${alpha * 0.45})`);
-      grad.addColorStop(1, "rgba(125, 208, 255, 0)");
+      grad.addColorStop(0, "rgba(130, 212, 255, 0)");
+      grad.addColorStop(0.28, `rgba(165, 232, 255, ${alpha * 0.35})`);
+      grad.addColorStop(0.5, `rgba(235, 250, 255, ${alpha})`);
+      grad.addColorStop(0.72, `rgba(165, 232, 255, ${alpha * 0.35})`);
+      grad.addColorStop(1, "rgba(130, 212, 255, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.ellipse(0, 0, length, thickness, 0, 0, Math.PI * 2);
@@ -286,42 +286,41 @@
       ctx.restore();
     }
 
-    function drawShiningStar(pose, time) {
+    function drawHexStar(pose, time) {
       const { sx, sy, climbing, settleProgress } = pose;
-      const pulse = 0.86 + 0.14 * Math.sin(time * 4.2);
-      const shimmer = 0.78 + 0.22 * Math.sin(time * 7.5 + 1.1);
+      const pulse = 0.86 + 0.14 * Math.sin(time * 3.4);
+      const shimmer = 0.82 + 0.18 * Math.sin(time * 5.8 + 0.7);
 
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      // 外层冰蓝光晕
-      const outerR = climbing ? 44 : 74 * pulse;
+      // 柔和外晕（压低半径与透明度，避免树顶过曝）
+      const outerR = climbing ? 26 : 42 * pulse;
       const outerGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, outerR);
-      outerGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-      outerGrad.addColorStop(0.22, "rgba(170, 232, 255, 0.62)");
-      outerGrad.addColorStop(0.58, "rgba(65, 165, 255, 0.2)");
+      outerGrad.addColorStop(0, "rgba(225, 246, 255, 0.45)");
+      outerGrad.addColorStop(0.35, "rgba(125, 208, 255, 0.18)");
       outerGrad.addColorStop(1, "rgba(0, 120, 255, 0)");
       ctx.fillStyle = outerGrad;
       ctx.beginPath();
       ctx.arc(sx, sy, outerR, 0, Math.PI * 2);
       ctx.fill();
 
-      // 登顶后展开闪闪星芒射线（无硬边五角星轮廓）
-      if (!climbing) {
-        const s = clamp01(settleProgress);
-        const mainLen = (72 + 28 * pulse) * (0.45 + 0.55 * s);
-        const diagLen = (34 + 14 * shimmer) * (0.45 + 0.55 * s);
-        drawSparkleRay(sx, sy, mainLen, 2.2, 0, 0.92 * s);
-        drawSparkleRay(sx, sy, mainLen * 0.82, 2.2, Math.PI / 2, 0.88 * s);
-        drawSparkleRay(sx, sy, diagLen, 1.3, Math.PI / 4 + time * 0.12, 0.52 * shimmer * s);
-        drawSparkleRay(sx, sy, diagLen, 1.3, -Math.PI / 4 + time * 0.12, 0.52 * shimmer * s);
+      // 六角芒星：3 组穿过中心的射线（0°、60°、120°）
+      const s = climbing ? 0.35 : clamp01(settleProgress);
+      const rayLen = (climbing ? 20 : 44 + 12 * pulse) * (0.45 + 0.55 * s);
+      const rayAlpha = climbing ? 0.45 : 0.62 * shimmer * s;
+      const baseRot = time * 0.08;
+      for (let i = 0; i < 3; i++) {
+        const ang = baseRot + (i * Math.PI) / 3;
+        const len = i === 0 ? rayLen * 1.12 : rayLen * 0.92;
+        drawHexRay(sx, sy, len, 1.45, ang, rayAlpha);
       }
 
-      // 中心高亮星核
-      const coreR = climbing ? 11 : 15 * pulse;
+      // 中心克制星核
+      const coreR = climbing ? 6.5 : 8.5 * pulse;
       const coreGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, coreR);
-      coreGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-      coreGrad.addColorStop(0.5, "rgba(220, 248, 255, 0.85)");
+      coreGrad.addColorStop(0, "rgba(245, 252, 255, 0.75)");
+      coreGrad.addColorStop(0.55, "rgba(180, 232, 255, 0.32)");
       coreGrad.addColorStop(1, "rgba(120, 205, 255, 0)");
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
@@ -375,8 +374,8 @@
           cx,
           baseY
         );
-        ctx.globalAlpha = ratio * ratio * 0.72;
-        const sp = ratio > 0.75 ? GLOW_WHITE_LG : GLOW_ICE_MD;
+        ctx.globalAlpha = ratio * ratio * 0.55;
+        const sp = ratio > 0.78 ? GLOW_ICE_MD : GLOW_ICE_SM;
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
       ctx.restore();
@@ -449,7 +448,8 @@
         const delta = sweepFront - p.pathCoord;
         if (delta < -0.04) continue;
         const lit = clamp01((delta + 0.04) / 0.11);
-        const pulse = Math.exp(-Math.pow(delta * 14, 2)) * 0.45;
+        const tipAtten = p.t < 0.14 ? 0.55 + (p.t / 0.14) * 0.45 : 1.0;
+        const pulse = Math.exp(-Math.pow(delta * 14, 2)) * 0.28 * tipAtten;
 
         const a = p.angle + time * p.speed;
         const r = p.t * maxR * p.radial;
@@ -460,8 +460,8 @@
         if (z < -maxR * 0.25 && tw < 0.2 && pulse < 0.1) continue;
 
         const { sx, sy } = project3D(x, y, z, cx, baseY);
-        const sp = pulse > 0.15 ? GLOW_WHITE_LG : (p.bright && tw > 0.35 ? GLOW_ICE_MD : GLOW_ICE_SM);
-        ctx.globalAlpha = clamp01(lit * (0.72 + pulse));
+        const sp = pulse > 0.18 ? GLOW_ICE_MD : (p.bright && tw > 0.35 ? GLOW_ICE_MD : GLOW_ICE_SM);
+        ctx.globalAlpha = clamp01(lit * (0.65 * tipAtten + pulse));
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
@@ -476,7 +476,8 @@
         const delta = sweepFront - pathCoord;
         if (delta < -0.02) continue;
         const lit = clamp01((delta + 0.02) / 0.08);
-        const pulse = Math.exp(-Math.pow(delta * 16, 2)) * 0.4;
+        const tipAtten = t < 0.14 ? 0.45 + (t / 0.14) * 0.55 : 1.0;
+        const pulse = Math.exp(-Math.pow(delta * 16, 2)) * 0.25 * tipAtten;
 
         const r = t * maxR * 1.03 + 3.0;
         const y = h * treeH;
@@ -484,8 +485,8 @@
         const z = Math.sin(angle) * r;
         if (z > -maxR * 0.4) {
           const { sx, sy } = project3D(x, y, z, cx, baseY);
-          const sp = pulse > 0.12 || i > spiralSteps - 5 ? GLOW_WHITE_LG : GLOW_ICE_MD;
-          ctx.globalAlpha = clamp01(lit * (0.78 + pulse));
+          const sp = i > spiralSteps - 5 && t > 0.08 ? GLOW_WHITE_LG : GLOW_ICE_MD;
+          ctx.globalAlpha = clamp01(lit * (0.7 * tipAtten + pulse));
           ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
         }
       }
@@ -518,7 +519,7 @@
       ctx.restore();
 
       drawStarTrail(cx, baseY, treeH, maxR, starPose);
-      drawShiningStar(starPose, time);
+      drawHexStar(starPose, time);
 
       requestAnimationFrame(render);
     }
