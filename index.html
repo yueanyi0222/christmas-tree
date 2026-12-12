@@ -2,21 +2,22 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Black Sky 3D Christmas Tree</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       overflow: hidden;
       background: #000000;
       user-select: none;
+      touch-action: manipulation;
     }
     canvas {
       display: block;
       width: 100vw;
-      height: 100vh;
+      height: 100dvh;
     }
   </style>
 </head>
@@ -27,19 +28,17 @@
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
 
-    const BASE_W = 1280;
-    const BASE_H = 720;
+    const LANDSCAPE_W = 1280;
+    const LANDSCAPE_H = 720;
+    const PORTRAIT_W = 720;
+    const PORTRAIT_H = 1280;
+
     let dpr = 1;
     let viewW = 0;
     let viewH = 0;
-
-    function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      viewW = canvas.width = Math.floor(window.innerWidth * dpr);
-      viewH = canvas.height = Math.floor(window.innerHeight * dpr);
-    }
-    resize();
-    window.addEventListener("resize", resize);
+    let isPortrait = false;
+    let baseW = LANDSCAPE_W;
+    let baseH = LANDSCAPE_H;
 
     function makeGlowSprite(radius, coreRgb, edgeRgb, peakAlpha = 0.75) {
       const size = radius * 2;
@@ -77,37 +76,39 @@
       return ((a % twoPi) + twoPi) % twoPi;
     }
 
-    function buildBackground() {
+    function buildBackground(w, h, portrait) {
       const bg = document.createElement("canvas");
-      bg.width = BASE_W;
-      bg.height = BASE_H;
+      bg.width = w;
+      bg.height = h;
       const g = bg.getContext("2d");
-      const horizonY = Math.floor(BASE_H * 0.74);
+      const horizonRatio = portrait ? 0.78 : 0.74;
+      const horizonY = Math.floor(h * horizonRatio);
 
       g.fillStyle = "#000000";
-      g.fillRect(0, 0, BASE_W, BASE_H);
+      g.fillRect(0, 0, w, h);
 
-      const groundGrad = g.createLinearGradient(0, horizonY, 0, BASE_H);
+      const groundGrad = g.createLinearGradient(0, horizonY, 0, h);
       groundGrad.addColorStop(0, "#060c17");
       groundGrad.addColorStop(0.5, "#02050b");
       groundGrad.addColorStop(1, "#000000");
       g.fillStyle = groundGrad;
-      g.fillRect(0, horizonY, BASE_W, BASE_H - horizonY);
+      g.fillRect(0, horizonY, w, h - horizonY);
 
+      const mScale = portrait ? 0.68 : 1.0;
       const mountainPts = [
         [0, horizonY],
-        [0, horizonY - 22],
-        [95, horizonY - 46],
-        [185, horizonY - 18],
-        [290, horizonY - 34],
-        [420, horizonY - 10],
-        [860, horizonY - 9],
-        [985, horizonY - 30],
-        [1070, horizonY - 50],
-        [1165, horizonY - 22],
-        [1240, horizonY - 36],
-        [BASE_W, horizonY - 16],
-        [BASE_W, horizonY]
+        [0, horizonY - 22 * mScale],
+        [w * 0.08, horizonY - 46 * mScale],
+        [w * 0.15, horizonY - 18 * mScale],
+        [w * 0.24, horizonY - 34 * mScale],
+        [w * 0.34, horizonY - 10 * mScale],
+        [w * 0.66, horizonY - 9 * mScale],
+        [w * 0.77, horizonY - 30 * mScale],
+        [w * 0.84, horizonY - 50 * mScale],
+        [w * 0.91, horizonY - 22 * mScale],
+        [w * 0.97, horizonY - 36 * mScale],
+        [w, horizonY - 16 * mScale],
+        [w, horizonY]
       ];
       g.fillStyle = "#010205";
       g.beginPath();
@@ -143,18 +144,37 @@
         "    drift = sin(seed + time * 0.35)",
         "    return drift * 0.04, (height + time) % 1"
       ];
-      g.font = "13px Consolas, Menlo, Monaco, monospace";
-      g.fillStyle = "rgba(165, 205, 238, 0.28)";
+      g.font = portrait ? "11px Consolas, Menlo, Monaco, monospace" : "13px Consolas, Menlo, Monaco, monospace";
+      g.fillStyle = portrait ? "rgba(165, 205, 238, 0.16)" : "rgba(165, 205, 238, 0.28)";
+      const startX = portrait ? 20 : 32;
+      const startY = portrait ? 96 : 128;
+      const lineH = portrait ? 17 : 21;
       codeLines.forEach((line, idx) => {
-        if (line) g.fillText(line, 32, 128 + idx * 21);
+        if (line) g.fillText(line, startX, startY + idx * lineH);
       });
 
       return bg;
     }
 
-    const BG_CANVAS = buildBackground();
+    let bgCanvas = null;
 
-    const skyStars = Array.from({ length: 340 }, () => {
+    function rebuildLayoutMetrics() {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = window.innerWidth;
+      const cssH = window.innerHeight;
+      isPortrait = cssH > cssW * 1.05;
+      baseW = isPortrait ? PORTRAIT_W : LANDSCAPE_W;
+      baseH = isPortrait ? PORTRAIT_H : LANDSCAPE_H;
+      dpr = isPortrait ? Math.min(ratio, 1.75) : ratio;
+      viewW = canvas.width = Math.floor(cssW * dpr);
+      viewH = canvas.height = Math.floor(cssH * dpr);
+      bgCanvas = buildBackground(baseW, baseH, isPortrait);
+    }
+
+    rebuildLayoutMetrics();
+    window.addEventListener("resize", rebuildLayoutMetrics);
+
+    const skyStars = Array.from({ length: 300 }, () => {
       const tierRoll = Math.random();
       const tier = tierRoll < 0.68 ? 0 : tierRoll < 0.92 ? 1 : 2;
       const tintPick = Math.random();
@@ -163,8 +183,8 @@
         tintPick < 0.90 ? "155, 210, 255" :
                           "255, 255, 255";
       return {
-        x: Math.random() * BASE_W,
-        y: Math.random() * BASE_H * 0.71,
+        u: Math.random(),
+        v: Math.random(),
         tier,
         rgb,
         radius: tier === 0 ? 0.6 + Math.random() * 0.8 : tier === 1 ? 1.1 + Math.random() * 1.1 : 1.7 + Math.random() * 1.1,
@@ -185,17 +205,20 @@
     };
 
     function updateAndDrawStarfield(time, dt) {
+      const skyLimitY = baseH * (isPortrait ? 0.75 : 0.71);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
       for (const s of skyStars) {
+        const sx = s.u * baseW;
+        const sy = s.v * skyLimitY;
         const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
         const baseAlpha = s.tier === 0 ? 0.42 : s.tier === 1 ? 0.72 : 0.92;
         const alpha = baseAlpha * tw;
 
         ctx.fillStyle = `rgba(${s.rgb}, ${alpha})`;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.arc(sx, sy, s.radius, 0, Math.PI * 2);
         ctx.fill();
 
         if (s.tier === 2 && tw > 0.65) {
@@ -203,10 +226,10 @@
           ctx.strokeStyle = `rgba(${s.rgb}, ${alpha * 0.55})`;
           ctx.lineWidth = 0.9;
           ctx.beginPath();
-          ctx.moveTo(s.x - arm, s.y);
-          ctx.lineTo(s.x + arm, s.y);
-          ctx.moveTo(s.x, s.y - arm * 0.85);
-          ctx.lineTo(s.x, s.y + arm * 0.85);
+          ctx.moveTo(sx - arm, sy);
+          ctx.lineTo(sx + arm, sy);
+          ctx.moveTo(sx, sy - arm * 0.85);
+          ctx.lineTo(sx, sy + arm * 0.85);
           ctx.stroke();
         }
       }
@@ -215,8 +238,8 @@
         shootingStar.timer -= dt;
         if (shootingStar.timer <= 0) {
           shootingStar.active = true;
-          shootingStar.x = BASE_W * (0.14 + Math.random() * 0.68);
-          shootingStar.y = BASE_H * (0.05 + Math.random() * 0.22);
+          shootingStar.x = baseW * (0.14 + Math.random() * 0.68);
+          shootingStar.y = baseH * (0.05 + Math.random() * 0.2);
           const angle = 0.48 + Math.random() * 0.26;
           const speed = 520 + Math.random() * 240;
           shootingStar.vx = Math.cos(angle) * speed;
@@ -251,15 +274,15 @@
       ctx.restore();
     }
 
-    const snowflakes = Array.from({ length: 240 }, () => {
+    const snowflakes = Array.from({ length: 210 }, () => {
       const layerRoll = Math.random();
       const layer = layerRoll < 0.45 ? 0 : layerRoll < 0.82 ? 1 : 2;
       return {
-        x: Math.random() * BASE_W,
-        y: Math.random() * BASE_H,
-        r: layer === 0 ? 1.1 + Math.random() * 0.9 : layer === 1 ? 2.0 + Math.random() * 1.2 : 3.1 + Math.random() * 1.6,
-        vy: layer === 0 ? 22 + Math.random() * 16 : layer === 1 ? 42 + Math.random() * 24 : 68 + Math.random() * 34,
-        swayAmp: layer === 0 ? 8 + Math.random() * 6 : layer === 1 ? 16 + Math.random() * 10 : 28 + Math.random() * 14,
+        u: Math.random(),
+        v: Math.random(),
+        r: layer === 0 ? 1.1 + Math.random() * 0.9 : layer === 1 ? 2.0 + Math.random() * 1.2 : 3.1 + Math.random() * 1.5,
+        vy: layer === 0 ? 0.032 + Math.random() * 0.022 : layer === 1 ? 0.058 + Math.random() * 0.032 : 0.095 + Math.random() * 0.045,
+        swayAmp: layer === 0 ? 7 + Math.random() * 5 : layer === 1 ? 14 + Math.random() * 8 : 24 + Math.random() * 12,
         swaySpeed: 0.6 + Math.random() * 0.9,
         phase: Math.random() * Math.PI * 2,
         alpha: layer === 0 ? 0.42 : layer === 1 ? 0.68 : 0.88
@@ -267,30 +290,30 @@
     });
 
     function updateAndDrawSnow(time, dt) {
-      const windX = 10 + Math.sin(time * 0.25) * 8;
+      const windU = (0.01 + Math.sin(time * 0.25) * 0.008) * (isPortrait ? 1.5 : 1.0);
       ctx.save();
       ctx.globalCompositeOperation = "source-over";
       for (const f of snowflakes) {
-        f.y += f.vy * dt;
-        f.x += windX * dt;
-        if (f.y > BASE_H + 10) {
-          f.y = -10;
-          f.x = Math.random() * BASE_W;
+        f.v += f.vy * dt;
+        f.u += windU * dt;
+        if (f.v > 1.02) {
+          f.v = -0.02;
+          f.u = Math.random();
         }
-        if (f.x > BASE_W + 20) f.x -= BASE_W + 40;
-        if (f.x < -20) f.x += BASE_W + 40;
+        if (f.u > 1.04) f.u -= 1.08;
+        if (f.u < -0.04) f.u += 1.08;
 
-        const drawX = f.x + Math.sin(time * f.swaySpeed + f.phase) * f.swayAmp;
+        const drawX = f.u * baseW + Math.sin(time * f.swaySpeed + f.phase) * f.swayAmp;
+        const drawY = f.v * baseH;
         ctx.fillStyle = `rgba(232, 246, 255, ${f.alpha})`;
         ctx.beginPath();
-        ctx.arc(drawX, f.y, f.r, 0, Math.PI * 2);
+        ctx.arc(drawX, drawY, f.r, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // 更立体的松枝分层粒子（含外缘枝尖、内芯高光、银白霜点）
-    const treeParticles = Array.from({ length: 2600 }, () => {
+    const treeParticles = Array.from({ length: 2400 }, () => {
       const t = Math.pow(Math.random(), 0.92);
       const h = 1.0 - t;
       const tierCount = 13.0;
@@ -317,7 +340,6 @@
       };
     });
 
-    // 多色宝石挂饰（金、红、绿、冰青）
     const ornaments = Array.from({ length: 52 }, (_, i) => {
       const t = 0.14 + (i / 52.0) * 0.82;
       const h = 1.0 - t;
@@ -337,7 +359,7 @@
 
     const groundRipples = [];
     [1.06, 1.26, 1.48, 1.72, 1.98, 2.26].forEach((ringR, ringIdx) => {
-      const count = 120 + ringIdx * 28;
+      const count = 110 + ringIdx * 24;
       for (let i = 0; i < count; i++) {
         const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.04;
         const arcCoord = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
@@ -352,16 +374,16 @@
       }
     });
 
-    const floorScatter = Array.from({ length: 260 }, () => ({
-      x: (Math.random() - 0.5) * BASE_W * 0.86,
+    const floorScatter = Array.from({ length: 220 }, () => ({
+      u: (Math.random() - 0.5) * 0.92,
       z: 30 + Math.random() * 240,
       phase: Math.random() * Math.PI * 2,
       bright: Math.random() > 0.7
     }));
 
     function project3D(x, y, z, cx, baseY) {
-      const fov = 690.0;
-      const camZ = 515.0; // 相机更靠前，树体更有临场感
+      const fov = isPortrait ? 640.0 : 690.0;
+      const camZ = isPortrait ? 560.0 : 515.0;
       const scale = fov / (camZ - z);
       return {
         sx: cx + x * scale,
@@ -390,11 +412,12 @@
       const { sx, sy, climbing, settleProgress } = pose;
       const pulse = 0.86 + 0.14 * Math.sin(time * 3.4);
       const shimmer = 0.82 + 0.18 * Math.sin(time * 5.8 + 0.7);
+      const mScale = isPortrait ? 1.15 : 1.0;
 
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      const outerR = climbing ? 26 : 42 * pulse;
+      const outerR = (climbing ? 26 : 42 * pulse) * mScale;
       const outerGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, outerR);
       outerGrad.addColorStop(0, "rgba(225, 246, 255, 0.45)");
       outerGrad.addColorStop(0.35, "rgba(125, 208, 255, 0.18)");
@@ -405,16 +428,16 @@
       ctx.fill();
 
       const s = climbing ? 0.35 : clamp01(settleProgress);
-      const rayLen = (climbing ? 20 : 44 + 12 * pulse) * (0.45 + 0.55 * s);
+      const rayLen = (climbing ? 20 : 44 + 12 * pulse) * (0.45 + 0.55 * s) * mScale;
       const rayAlpha = climbing ? 0.45 : 0.62 * shimmer * s;
       const baseRot = time * 0.08;
       for (let i = 0; i < 3; i++) {
         const ang = baseRot + (i * Math.PI) / 3;
         const len = i === 0 ? rayLen * 1.12 : rayLen * 0.92;
-        drawHexRay(sx, sy, len, 1.45, ang, rayAlpha);
+        drawHexRay(sx, sy, len, 1.45 * mScale, ang, rayAlpha);
       }
 
-      const coreR = climbing ? 6.5 : 8.5 * pulse;
+      const coreR = (climbing ? 6.5 : 8.5 * pulse) * mScale;
       const coreGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, coreR);
       coreGrad.addColorStop(0, "rgba(245, 252, 255, 0.75)");
       coreGrad.addColorStop(0.55, "rgba(180, 232, 255, 0.32)");
@@ -458,7 +481,7 @@
       ctx.globalCompositeOperation = "lighter";
 
       const trailSpan = 0.22;
-      const steps = 44;
+      const steps = 40;
       for (let i = 0; i < steps; i++) {
         const ratio = i / steps;
         const hNorm = Math.max(0, pose.hNorm - (1 - ratio) * trailSpan);
@@ -479,7 +502,12 @@
     }
 
     let lastNow = performance.now();
-    const startNow = lastNow;
+    let startNow = lastNow;
+
+    // 点击屏幕可重新播放星星螺旋点亮动画
+    canvas.addEventListener("pointerdown", () => {
+      startNow = performance.now();
+    });
 
     function render(now) {
       const dt = Math.min(0.05, (now - lastNow) * 0.001);
@@ -490,19 +518,19 @@
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, viewW, viewH);
 
-      const scale = Math.min(viewW / BASE_W, viewH / BASE_H);
-      const offsetX = (viewW - BASE_W * scale) * 0.5;
-      const offsetY = (viewH - BASE_H * scale) * 0.5;
+      const scale = Math.min(viewW / baseW, viewH / baseH);
+      const offsetX = (viewW - baseW * scale) * 0.5;
+      const offsetY = (viewH - baseH * scale) * 0.5;
       ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
 
       ctx.globalCompositeOperation = "source-over";
-      ctx.drawImage(BG_CANVAS, 0, 0);
+      if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0);
       updateAndDrawStarfield(time, dt);
 
-      const cx = BASE_W * 0.5;
-      const baseY = BASE_H * 0.80;
-      const treeH = 465.0;
-      const maxR = 242.0;
+      const cx = baseW * 0.5;
+      const baseY = baseH * (isPortrait ? 0.78 : 0.80);
+      const treeH = isPortrait ? 490.0 : 465.0;
+      const maxR = isPortrait ? 255.0 : 242.0;
 
       const starPose = getClimbingStarPose(time, cx, baseY, treeH, maxR);
       const sweepFront = starPose.hNorm;
@@ -510,24 +538,23 @@
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      // 树根柔光底座与冰面反光
       const floorReveal = clamp01(time / 1.4);
-      const reflGrad = ctx.createRadialGradient(cx, baseY + 55, 10, cx, baseY + 62, 470);
+      const reflGrad = ctx.createRadialGradient(cx, baseY + 55, 10, cx, baseY + 62, baseW * 0.42);
       reflGrad.addColorStop(0, `rgba(75, 178, 255, ${0.24 * floorReveal})`);
       reflGrad.addColorStop(0.5, `rgba(28, 98, 205, ${0.09 * floorReveal})`);
       reflGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = reflGrad;
       ctx.beginPath();
-      ctx.ellipse(cx, baseY + 62, 475, 125, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, baseY + 62, baseW * 0.43, 130, 0, 0, Math.PI * 2);
       ctx.fill();
 
       for (const fs of floorScatter) {
         const tw = 0.35 + 0.65 * Math.sin(time * 2.2 + fs.phase);
         const fy = baseY + fs.z * 0.54;
-        if (fy > BASE_H) continue;
+        if (fy > baseH) continue;
         ctx.globalAlpha = floorReveal * tw * (1 - fs.z / 310) * 0.68;
         const sp = fs.bright ? GLOW_ICE_MD : GLOW_ICE_SM;
-        ctx.drawImage(sp, cx + fs.x - sp.width * 0.5, fy - sp.height * 0.5);
+        ctx.drawImage(sp, cx + fs.u * baseW - sp.width * 0.5, fy - sp.height * 0.5);
       }
 
       for (const rp of groundRipples) {
@@ -542,8 +569,9 @@
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
-      // 树体松针粒子（带枝层起伏与扫光脉冲）
-      for (const p of treeParticles) {
+      const particleStride = isPortrait ? 2 : 1;
+      for (let i = 0; i < treeParticles.length; i += particleStride) {
+        const p = treeParticles[i];
         const delta = sweepFront - p.pathCoord;
         if (delta < -0.04) continue;
         const lit = clamp01((delta + 0.04) / 0.11);
@@ -561,12 +589,11 @@
         const { sx, sy } = project3D(x, y, z, cx, baseY);
         const boughBoost = 0.78 + 0.34 * p.bough;
         const sp = pulse > 0.18 ? GLOW_ICE_MD : (p.isRim && tw > 0.2 ? GLOW_ICE_MD : (p.bright && tw > 0.35 ? GLOW_ICE_MD : GLOW_ICE_SM));
-        ctx.globalAlpha = clamp01(lit * boughBoost * (0.68 * tipAtten + pulse));
+        ctx.globalAlpha = clamp01(lit * boughBoost * (0.68 * tipAtten + pulse) * (isPortrait ? 1.15 : 1.0));
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
-      // 主螺旋银白灯带 + 副冰青灯带
-      const spiralSteps = 360;
+      const spiralSteps = isPortrait ? 240 : 360;
       for (let i = 0; i < spiralSteps; i++) {
         const t = i / spiralSteps;
         const h = 1.0 - t;
@@ -590,7 +617,6 @@
           ctx.globalAlpha = clamp01(lit * (0.76 * tipAtten + pulse));
           ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
 
-          // 副灯带（反向相位，增加层次）
           const subAngle = angle + Math.PI;
           const subPos = project3D(Math.cos(subAngle) * (r * 0.96), y, Math.sin(subAngle) * (r * 0.96), cx, baseY);
           ctx.globalAlpha = clamp01(lit * 0.42 * tipAtten);
@@ -598,7 +624,6 @@
         }
       }
 
-      // 多色宝石挂饰 + 微弱呼吸高光
       for (const o of ornaments) {
         const delta = sweepFront - o.pathCoord;
         if (delta < -0.03) continue;
