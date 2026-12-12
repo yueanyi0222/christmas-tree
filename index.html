@@ -48,19 +48,22 @@
       const g = c.getContext("2d");
       const grad = g.createRadialGradient(radius, radius, 0, radius, radius, radius);
       grad.addColorStop(0, `rgba(${coreRgb}, ${peakAlpha})`);
-      grad.addColorStop(0.35, `rgba(${edgeRgb}, ${peakAlpha * 0.35})`);
+      grad.addColorStop(0.28, `rgba(${edgeRgb}, ${peakAlpha * 0.45})`);
+      grad.addColorStop(0.68, `rgba(${edgeRgb}, ${peakAlpha * 0.12})`);
       grad.addColorStop(1, `rgba(${edgeRgb}, 0)`);
       g.fillStyle = grad;
       g.fillRect(0, 0, size, size);
       return c;
     }
 
-    const GLOW_ICE_SM = makeGlowSprite(6, "220,242,255", "75,165,255", 0.42);
-    const GLOW_ICE_MD = makeGlowSprite(10, "240,250,255", "85,180,255", 0.48);
-    const GLOW_WHITE_LG = makeGlowSprite(16, "255,255,255", "145,215,255", 0.42);
-    const GLOW_GOLD = makeGlowSprite(11, "255,244,205", "245,160,45", 0.82);
-    const GLOW_RED = makeGlowSprite(10, "255,220,225", "225,65,85", 0.82);
-    const GLOW_GREEN = makeGlowSprite(10, "215,255,235", "55,195,125", 0.82);
+    const GLOW_ICE_SM = makeGlowSprite(6, "225,246,255", "72,168,255", 0.46);
+    const GLOW_ICE_MD = makeGlowSprite(11, "242,252,255", "88,192,255", 0.58);
+    const GLOW_CYAN_RIBBON = makeGlowSprite(9, "195,248,255", "45,195,245", 0.52);
+    const GLOW_WHITE_LG = makeGlowSprite(17, "255,255,255", "150,220,255", 0.46);
+    const GLOW_GOLD = makeGlowSprite(13, "255,248,215", "245,168,45", 0.9);
+    const GLOW_RED = makeGlowSprite(12, "255,225,232", "232,62,88", 0.9);
+    const GLOW_GREEN = makeGlowSprite(12, "220,255,238", "52,204,132", 0.88);
+    const GLOW_AQUA = makeGlowSprite(12, "220,252,255", "56,198,255", 0.86);
 
     const STAR_TURNS = 3.5;
     const CLIMB_DURATION = 5.4;
@@ -79,14 +82,14 @@
       bg.width = BASE_W;
       bg.height = BASE_H;
       const g = bg.getContext("2d");
-      const horizonY = Math.floor(BASE_H * 0.72);
+      const horizonY = Math.floor(BASE_H * 0.74);
 
       g.fillStyle = "#000000";
       g.fillRect(0, 0, BASE_W, BASE_H);
 
       const groundGrad = g.createLinearGradient(0, horizonY, 0, BASE_H);
-      groundGrad.addColorStop(0, "#050911");
-      groundGrad.addColorStop(0.5, "#020408");
+      groundGrad.addColorStop(0, "#060c17");
+      groundGrad.addColorStop(0.5, "#02050b");
       groundGrad.addColorStop(1, "#000000");
       g.fillStyle = groundGrad;
       g.fillRect(0, horizonY, BASE_W, BASE_H - horizonY);
@@ -112,7 +115,7 @@
       g.closePath();
       g.fill();
 
-      g.strokeStyle = "rgba(110, 155, 195, 0.24)";
+      g.strokeStyle = "rgba(115, 165, 210, 0.24)";
       g.lineWidth = 1.2;
       [mountainPts.slice(1, 5), mountainPts.slice(7, 12)].forEach((ridge) => {
         g.beginPath();
@@ -141,9 +144,9 @@
         "    return drift * 0.04, (height + time) % 1"
       ];
       g.font = "13px Consolas, Menlo, Monaco, monospace";
-      g.fillStyle = "rgba(165, 205, 238, 0.32)";
+      g.fillStyle = "rgba(165, 205, 238, 0.28)";
       codeLines.forEach((line, idx) => {
-        if (line) g.fillText(line, 36, 132 + idx * 21);
+        if (line) g.fillText(line, 32, 128 + idx * 21);
       });
 
       return bg;
@@ -161,7 +164,7 @@
                           "255, 255, 255";
       return {
         x: Math.random() * BASE_W,
-        y: Math.random() * BASE_H * 0.69,
+        y: Math.random() * BASE_H * 0.71,
         tier,
         rgb,
         radius: tier === 0 ? 0.6 + Math.random() * 0.8 : tier === 1 ? 1.1 + Math.random() * 1.1 : 1.7 + Math.random() * 1.1,
@@ -248,7 +251,6 @@
       ctx.restore();
     }
 
-    // 三层景深雪花
     const snowflakes = Array.from({ length: 240 }, () => {
       const layerRoll = Math.random();
       const layer = layerRoll < 0.45 ? 0 : layerRoll < 0.82 ? 1 : 2;
@@ -287,11 +289,16 @@
       ctx.restore();
     }
 
-    const treeParticles = Array.from({ length: 1950 }, () => {
-      const t = Math.pow(Math.random(), 0.9);
+    // 更立体的松枝分层粒子（含外缘枝尖、内芯高光、银白霜点）
+    const treeParticles = Array.from({ length: 2600 }, () => {
+      const t = Math.pow(Math.random(), 0.92);
       const h = 1.0 - t;
-      const tierWave = 1.0 + 0.15 * Math.sin(t * 34.0);
-      const radial = (0.22 + 0.78 * Math.pow(Math.random(), 0.52)) * tierWave;
+      const tierCount = 13.0;
+      const tierPhase = t * tierCount;
+      const bough = Math.pow(0.5 + 0.5 * Math.sin(tierPhase * Math.PI * 2), 1.45);
+      const tierWave = 0.86 + 0.24 * bough;
+      const isRim = Math.random() > 0.72;
+      const radial = (isRim ? 0.84 + 0.22 * Math.random() : 0.14 + 0.76 * Math.pow(Math.random(), 0.55)) * tierWave;
       const angle = Math.random() * Math.PI * 2;
       const spiralPhase = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
       const pathCoord = clamp01((h * STAR_TURNS + spiralPhase * 0.65) / STAR_TURNS);
@@ -299,33 +306,38 @@
       return {
         t,
         h,
+        bough,
+        isRim,
         pathCoord,
         angle,
-        speed: 0.14 + Math.random() * 0.12,
+        speed: 0.14 + Math.random() * 0.11,
         radial,
         twinkle: Math.random() * Math.PI * 2,
-        bright: Math.random() > 0.82
+        bright: Math.random() > 0.78
       };
     });
 
-    const ornaments = Array.from({ length: 36 }, (_, i) => {
-      const t = 0.16 + (i / 36.0) * 0.78;
+    // 多色宝石挂饰（金、红、绿、冰青）
+    const ornaments = Array.from({ length: 52 }, (_, i) => {
+      const t = 0.14 + (i / 52.0) * 0.82;
       const h = 1.0 - t;
       const angle = i * 2.39996;
       const spiralPhase = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
       const pathCoord = clamp01((h * STAR_TURNS + spiralPhase * 0.65) / STAR_TURNS);
+      const sprites = [GLOW_GOLD, GLOW_RED, GLOW_GREEN, GLOW_AQUA];
       return {
         t,
         h,
         pathCoord,
         angle,
-        sprite: [GLOW_GOLD, GLOW_RED, GLOW_GREEN][i % 3]
+        sprite: sprites[i % sprites.length],
+        phase: i * 0.7
       };
     });
 
     const groundRipples = [];
-    [1.08, 1.30, 1.54, 1.80, 2.08, 2.38].forEach((ringR, ringIdx) => {
-      const count = 110 + ringIdx * 28;
+    [1.06, 1.26, 1.48, 1.72, 1.98, 2.26].forEach((ringR, ringIdx) => {
+      const count = 120 + ringIdx * 28;
       for (let i = 0; i < count; i++) {
         const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.04;
         const arcCoord = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
@@ -335,25 +347,25 @@
           angle,
           arcCoord,
           speed: (0.14 - ringIdx * 0.015) * (ringIdx % 2 ? -1 : 1),
-          bright: Math.random() > 0.76
+          bright: Math.random() > 0.74
         });
       }
     });
 
-    const floorScatter = Array.from({ length: 240 }, () => ({
-      x: (Math.random() - 0.5) * BASE_W * 0.82,
-      z: 35 + Math.random() * 230,
+    const floorScatter = Array.from({ length: 260 }, () => ({
+      x: (Math.random() - 0.5) * BASE_W * 0.86,
+      z: 30 + Math.random() * 240,
       phase: Math.random() * Math.PI * 2,
-      bright: Math.random() > 0.72
+      bright: Math.random() > 0.7
     }));
 
     function project3D(x, y, z, cx, baseY) {
-      const fov = 640.0;
-      const camZ = 580.0;
+      const fov = 690.0;
+      const camZ = 515.0; // 相机更靠前，树体更有临场感
       const scale = fov / (camZ - z);
       return {
         sx: cx + x * scale,
-        sy: baseY - y * scale + z * 0.22
+        sy: baseY - y * scale + z * 0.24
       };
     }
 
@@ -421,7 +433,7 @@
 
       const hNorm = ease;
       const angle = hNorm * Math.PI * 2 * STAR_TURNS - Math.PI * 0.5;
-      const radius = (1 - hNorm) * maxR * 1.06;
+      const radius = (1 - hNorm) * maxR * 1.05;
 
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
@@ -451,7 +463,7 @@
         const ratio = i / steps;
         const hNorm = Math.max(0, pose.hNorm - (1 - ratio) * trailSpan);
         const angle = hNorm * Math.PI * 2 * STAR_TURNS - Math.PI * 0.5;
-        const radius = (1 - hNorm) * maxR * 1.06;
+        const radius = (1 - hNorm) * maxR * 1.05;
         const { sx, sy } = project3D(
           Math.cos(angle) * radius,
           hNorm * (treeH + 14),
@@ -488,9 +500,9 @@
       updateAndDrawStarfield(time, dt);
 
       const cx = BASE_W * 0.5;
-      const baseY = BASE_H * 0.77;
-      const treeH = 425.0;
-      const maxR = 215.0;
+      const baseY = BASE_H * 0.80;
+      const treeH = 465.0;
+      const maxR = 242.0;
 
       const starPose = getClimbingStarPose(time, cx, baseY, treeH, maxR);
       const sweepFront = starPose.hNorm;
@@ -498,29 +510,29 @@
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
+      // 树根柔光底座与冰面反光
       const floorReveal = clamp01(time / 1.4);
-      const reflGrad = ctx.createRadialGradient(cx, baseY + 62, 10, cx, baseY + 68, 430);
-      reflGrad.addColorStop(0, `rgba(65, 160, 255, ${0.18 * floorReveal})`);
-      reflGrad.addColorStop(0.55, `rgba(30, 95, 190, ${0.07 * floorReveal})`);
+      const reflGrad = ctx.createRadialGradient(cx, baseY + 55, 10, cx, baseY + 62, 470);
+      reflGrad.addColorStop(0, `rgba(75, 178, 255, ${0.24 * floorReveal})`);
+      reflGrad.addColorStop(0.5, `rgba(28, 98, 205, ${0.09 * floorReveal})`);
       reflGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = reflGrad;
       ctx.beginPath();
-      ctx.ellipse(cx, baseY + 68, 440, 115, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, baseY + 62, 475, 125, 0, 0, Math.PI * 2);
       ctx.fill();
 
       for (const fs of floorScatter) {
         const tw = 0.35 + 0.65 * Math.sin(time * 2.2 + fs.phase);
-        const fy = baseY + fs.z * 0.52;
+        const fy = baseY + fs.z * 0.54;
         if (fy > BASE_H) continue;
-        ctx.globalAlpha = floorReveal * tw * (1 - fs.z / 300) * 0.65;
+        ctx.globalAlpha = floorReveal * tw * (1 - fs.z / 310) * 0.68;
         const sp = fs.bright ? GLOW_ICE_MD : GLOW_ICE_SM;
         ctx.drawImage(sp, cx + fs.x - sp.width * 0.5, fy - sp.height * 0.5);
       }
 
-      const ringSweep = clamp01(time / 2.6) * 1.15;
       for (const rp of groundRipples) {
         const ringCoord = rp.ringIdx / 6 + rp.arcCoord * 0.22;
-        const ringAlpha = clamp01((ringSweep - ringCoord) / 0.24);
+        const ringAlpha = clamp01((clamp01(time / 2.6) * 1.15 - ringCoord) / 0.24);
         if (ringAlpha <= 0.01) continue;
         const a = rp.angle + time * rp.speed;
         const r = maxR * rp.ringR;
@@ -530,12 +542,13 @@
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
+      // 树体松针粒子（带枝层起伏与扫光脉冲）
       for (const p of treeParticles) {
         const delta = sweepFront - p.pathCoord;
         if (delta < -0.04) continue;
         const lit = clamp01((delta + 0.04) / 0.11);
         const tipAtten = p.t < 0.14 ? 0.55 + (p.t / 0.14) * 0.45 : 1.0;
-        const pulse = Math.exp(-Math.pow(delta * 14, 2)) * 0.28 * tipAtten;
+        const pulse = Math.exp(-Math.pow(delta * 14, 2)) * 0.32 * tipAtten;
 
         const a = p.angle + time * p.speed;
         const r = p.t * maxR * p.radial;
@@ -543,19 +556,21 @@
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
         const tw = Math.sin(time * 3.0 + p.twinkle);
-        if (z < -maxR * 0.25 && tw < 0.2 && pulse < 0.1) continue;
+        if (z < -maxR * 0.28 && tw < 0.18 && pulse < 0.1) continue;
 
         const { sx, sy } = project3D(x, y, z, cx, baseY);
-        const sp = pulse > 0.18 ? GLOW_ICE_MD : (p.bright && tw > 0.35 ? GLOW_ICE_MD : GLOW_ICE_SM);
-        ctx.globalAlpha = clamp01(lit * (0.65 * tipAtten + pulse));
+        const boughBoost = 0.78 + 0.34 * p.bough;
+        const sp = pulse > 0.18 ? GLOW_ICE_MD : (p.isRim && tw > 0.2 ? GLOW_ICE_MD : (p.bright && tw > 0.35 ? GLOW_ICE_MD : GLOW_ICE_SM));
+        ctx.globalAlpha = clamp01(lit * boughBoost * (0.68 * tipAtten + pulse));
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
-      const spiralSteps = 320;
+      // 主螺旋银白灯带 + 副冰青灯带
+      const spiralSteps = 360;
       for (let i = 0; i < spiralSteps; i++) {
         const t = i / spiralSteps;
         const h = 1.0 - t;
-        const angle = t * Math.PI * 14.0 - time * 1.15;
+        const angle = t * Math.PI * 15.0 - time * 1.15;
         const spiralPhase = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
         const pathCoord = clamp01((h * STAR_TURNS + spiralPhase * 0.65) / STAR_TURNS);
 
@@ -563,33 +578,41 @@
         if (delta < -0.02) continue;
         const lit = clamp01((delta + 0.02) / 0.08);
         const tipAtten = t < 0.14 ? 0.45 + (t / 0.14) * 0.55 : 1.0;
-        const pulse = Math.exp(-Math.pow(delta * 16, 2)) * 0.25 * tipAtten;
+        const pulse = Math.exp(-Math.pow(delta * 16, 2)) * 0.28 * tipAtten;
 
         const r = t * maxR * 1.03 + 3.0;
         const y = h * treeH;
         const x = Math.cos(angle) * r;
         const z = Math.sin(angle) * r;
-        if (z > -maxR * 0.4) {
+        if (z > -maxR * 0.42) {
           const { sx, sy } = project3D(x, y, z, cx, baseY);
           const sp = i > spiralSteps - 5 && t > 0.08 ? GLOW_WHITE_LG : GLOW_ICE_MD;
-          ctx.globalAlpha = clamp01(lit * (0.7 * tipAtten + pulse));
+          ctx.globalAlpha = clamp01(lit * (0.76 * tipAtten + pulse));
           ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
+
+          // 副灯带（反向相位，增加层次）
+          const subAngle = angle + Math.PI;
+          const subPos = project3D(Math.cos(subAngle) * (r * 0.96), y, Math.sin(subAngle) * (r * 0.96), cx, baseY);
+          ctx.globalAlpha = clamp01(lit * 0.42 * tipAtten);
+          ctx.drawImage(GLOW_CYAN_RIBBON, subPos.sx - GLOW_CYAN_RIBBON.width * 0.5, subPos.sy - GLOW_CYAN_RIBBON.height * 0.5);
         }
       }
 
+      // 多色宝石挂饰 + 微弱呼吸高光
       for (const o of ornaments) {
         const delta = sweepFront - o.pathCoord;
         if (delta < -0.03) continue;
         const lit = clamp01((delta + 0.03) / 0.1);
 
-        const a = o.angle + time * 0.28;
-        const r = o.t * maxR * 0.92;
+        const a = o.angle + time * 0.26;
+        const r = o.t * maxR * 0.94;
         const y = o.h * treeH;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        if (z > -15) {
+        if (z > -20) {
           const { sx, sy } = project3D(x, y, z, cx, baseY);
-          ctx.globalAlpha = lit;
+          const breath = 0.78 + 0.22 * Math.sin(time * 2.6 + o.phase);
+          ctx.globalAlpha = lit * breath;
           ctx.drawImage(o.sprite, sx - o.sprite.width * 0.5, sy - o.sprite.height * 0.5);
         }
       }
