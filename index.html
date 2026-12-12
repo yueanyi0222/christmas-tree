@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Merry Christmas · Aurora 3D Edition</title>
+  <title>Aurora 3D Christmas Tree</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -67,7 +67,7 @@
       bg.width = BASE_W;
       bg.height = BASE_H;
       const g = bg.getContext("2d");
-      const horizonY = Math.floor(BASE_H * 0.74);
+      const horizonY = Math.floor(BASE_H * 0.76);
 
       const skyGrad = g.createLinearGradient(0, 0, 0, horizonY);
       skyGrad.addColorStop(0, "#030712");
@@ -180,12 +180,12 @@
     const BG_CANVAS = buildBackground();
 
     const treeParticles = Array.from({ length: 1850 }, () => {
-      const t = Math.pow(Math.random(), 0.9); // 0=树顶, 1=树底
+      const t = Math.pow(Math.random(), 0.9);
       const tierWave = 1.0 + 0.15 * Math.sin(t * 34.0);
       const radial = (0.22 + 0.78 * Math.pow(Math.random(), 0.52)) * tierWave;
       return {
         t,
-        heightFromBase: 1.0 - t, // 0=树底, 1=树顶
+        heightFromBase: 1.0 - t,
         angle: Math.random() * Math.PI * 2,
         speed: 0.16 + Math.random() * 0.14,
         radial,
@@ -220,7 +220,7 @@
 
     const airDust = Array.from({ length: 90 }, () => ({
       x: Math.random() * BASE_W,
-      y: Math.random() * BASE_H * 0.78,
+      y: Math.random() * BASE_H * 0.8,
       vy: 7 + Math.random() * 12,
       phase: Math.random() * Math.PI * 2
     }));
@@ -262,12 +262,12 @@
     }
 
     function getClimbingStarPose(time, cx, baseY, treeH, maxR) {
-      const climbDuration = 5.4; // 更慢、更从容的盘旋上升
+      const climbDuration = 5.4;
       const turns = 3.5;
       const raw = clamp01(time / climbDuration);
       const ease = 1 - Math.pow(1 - raw, 1.85);
 
-      const hNorm = ease; // 0=底部, 1=树顶
+      const hNorm = ease;
       const angle = hNorm * Math.PI * 2 * turns - Math.PI * 0.5;
       const radius = (1 - hNorm) * maxR * 1.06;
 
@@ -364,17 +364,16 @@
       ctx.drawImage(BG_CANVAS, 0, 0);
 
       const cx = BASE_W * 0.5;
-      const baseY = BASE_H * 0.74;
-      const treeH = 385.0;
-      const maxR = 195.0;
+      const baseY = BASE_H * 0.76;
+      const treeH = 405.0;
+      const maxR = 205.0;
 
       const starPose = getClimbingStarPose(time, cx, baseY, treeH, maxR);
-      const revealFront = starPose.hNorm; // 星星爬到的高度，决定树体点亮进度
+      const revealFront = starPose.hNorm;
 
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      // 1. 地面同心星轨波纹（随开场逐步亮起）
       const floorReveal = clamp01(time / 1.4);
       for (const rp of groundRipples) {
         const ringAlpha = clamp01((floorReveal - rp.ringIdx * 0.14) / 0.45);
@@ -387,7 +386,6 @@
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
-      // 2. 树体 3D 粒子（随星星高度从下往上慢慢出现）
       for (const p of treeParticles) {
         const appear = clamp01((revealFront - p.heightFromBase * 0.92 + 0.08) / 0.18);
         if (appear <= 0.01) continue;
@@ -406,7 +404,6 @@
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
-      // 3. 螺旋银白主光带（同样随星星高度展开）
       const spiralSteps = 320;
       for (let i = 0; i < spiralSteps; i++) {
         const t = i / spiralSteps;
@@ -427,7 +424,6 @@
         }
       }
 
-      // 4. 彩色宝石挂球（被星星经过后才亮起）
       for (const o of ornaments) {
         const appear = clamp01((revealFront - o.heightFromBase + 0.06) / 0.14);
         if (appear <= 0.01) continue;
@@ -444,11 +440,10 @@
         }
       }
 
-      // 5. 空中雪尘
       ctx.globalAlpha = clamp01(time / 2.2);
       for (const d of airDust) {
         d.y += d.vy * dt;
-        if (d.y > BASE_H * 0.76) d.y = 0;
+        if (d.y > BASE_H * 0.78) d.y = 0;
         const dx = d.x + Math.sin(time * 0.9 + d.phase) * 10;
         ctx.drawImage(GLOW_ICE_SM, dx - GLOW_ICE_SM.width * 0.5, d.y - GLOW_ICE_SM.height * 0.5);
       }
@@ -457,21 +452,6 @@
 
       drawStarTrail(cx, baseY, treeH, maxR, starPose);
       drawTopStar(starPose, time);
-
-      // 底部 Merry Christmas 在星星快到顶时渐显
-      const wishAlpha = clamp01((starPose.hNorm - 0.72) / 0.28);
-      if (wishAlpha > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = wishAlpha;
-        ctx.font = "italic 48px Georgia, 'Times New Roman', serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.shadowColor = "rgba(90, 175, 255, 0.75)";
-        ctx.shadowBlur = 14;
-        ctx.fillStyle = "#dceeff";
-        ctx.fillText("Merry Christmas", cx, BASE_H * 0.915);
-        ctx.restore();
-      }
 
       requestAnimationFrame(render);
     }
