@@ -180,24 +180,29 @@
     const BG_CANVAS = buildBackground();
 
     const treeParticles = Array.from({ length: 1850 }, () => {
-      const t = Math.pow(Math.random(), 0.9);
+      const t = Math.pow(Math.random(), 0.9); // 0=树顶, 1=树底
       const tierWave = 1.0 + 0.15 * Math.sin(t * 34.0);
       const radial = (0.22 + 0.78 * Math.pow(Math.random(), 0.52)) * tierWave;
       return {
         t,
+        heightFromBase: 1.0 - t, // 0=树底, 1=树顶
         angle: Math.random() * Math.PI * 2,
-        speed: 0.2 + Math.random() * 0.18,
+        speed: 0.16 + Math.random() * 0.14,
         radial,
         twinkle: Math.random() * Math.PI * 2,
         bright: Math.random() > 0.82
       };
     });
 
-    const ornaments = Array.from({ length: 34 }, (_, i) => ({
-      t: 0.18 + (i / 34.0) * 0.76,
-      angle: i * 2.39996,
-      sprite: [GLOW_GOLD, GLOW_RED, GLOW_GREEN][i % 3]
-    }));
+    const ornaments = Array.from({ length: 34 }, (_, i) => {
+      const t = 0.18 + (i / 34.0) * 0.76;
+      return {
+        t,
+        heightFromBase: 1.0 - t,
+        angle: i * 2.39996,
+        sprite: [GLOW_GOLD, GLOW_RED, GLOW_GREEN][i % 3]
+      };
+    });
 
     const groundRipples = [];
     [1.08, 1.28, 1.48, 1.68].forEach((ringR, ringIdx) => {
@@ -205,8 +210,9 @@
       for (let i = 0; i < count; i++) {
         groundRipples.push({
           ringR,
+          ringIdx,
           angle: (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.04,
-          speed: (0.16 - ringIdx * 0.02) * (ringIdx % 2 ? -1 : 1),
+          speed: (0.14 - ringIdx * 0.018) * (ringIdx % 2 ? -1 : 1),
           bright: Math.random() > 0.78
         });
       }
@@ -218,6 +224,10 @@
       vy: 7 + Math.random() * 12,
       phase: Math.random() * Math.PI * 2
     }));
+
+    function clamp01(v) {
+      return Math.min(1, Math.max(0, v));
+    }
 
     function project3D(x, y, z, cx, baseY) {
       const fov = 640.0;
@@ -252,15 +262,14 @@
     }
 
     function getClimbingStarPose(time, cx, baseY, treeH, maxR) {
-      const climbDuration = 3.2; // 开场 3.2 秒螺旋上升
-      const raw = Math.min(1, Math.max(0, time / climbDuration));
-      const ease = 1 - Math.pow(1 - raw, 2.2); // 先快后稳停在树顶
+      const climbDuration = 5.4; // 更慢、更从容的盘旋上升
+      const turns = 3.5;
+      const raw = clamp01(time / climbDuration);
+      const ease = 1 - Math.pow(1 - raw, 1.85);
 
-      // 从底部 (h=0) 螺旋爬升到树顶 (h=1)
-      const hNorm = ease;
-      const turns = 4.5;
+      const hNorm = ease; // 0=底部, 1=树顶
       const angle = hNorm * Math.PI * 2 * turns - Math.PI * 0.5;
-      const radius = (1 - hNorm) * maxR * 1.08;
+      const radius = (1 - hNorm) * maxR * 1.06;
 
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
@@ -269,8 +278,8 @@
 
       const isSettled = raw >= 1;
       const pulse = 1.0 + 0.06 * Math.sin(time * 3.0);
-      const scale = isSettled ? pulse : 0.72 + 0.28 * ease;
-      const rot = isSettled ? 0 : (1 - ease) * Math.PI * 2;
+      const scale = isSettled ? pulse : 0.75 + 0.25 * ease;
+      const rot = isSettled ? 0 : (1 - ease) * Math.PI * 1.5;
 
       return {
         sx: pos.sx,
@@ -279,23 +288,23 @@
         innerR: 8 * scale,
         rot,
         climbing: !isSettled,
-        angle,
+        turns,
         hNorm
       };
     }
 
-    function drawStarTrail(cx, baseY, treeH, maxR, currentHNorm, time) {
-      if (currentHNorm <= 0.01 || currentHNorm >= 1) return;
+    function drawStarTrail(cx, baseY, treeH, maxR, pose) {
+      if (!pose.climbing || pose.hNorm <= 0.005) return;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      const trailSpan = 0.28;
-      const steps = 48;
+      const trailSpan = 0.22;
+      const steps = 44;
       for (let i = 0; i < steps; i++) {
-        const ratio = i / steps; // 0=尾部, 1=星星附近
-        const hNorm = Math.max(0, currentHNorm - (1 - ratio) * trailSpan);
-        const angle = hNorm * Math.PI * 2 * 4.5 - Math.PI * 0.5;
-        const radius = (1 - hNorm) * maxR * 1.08;
+        const ratio = i / steps;
+        const hNorm = Math.max(0, pose.hNorm - (1 - ratio) * trailSpan);
+        const angle = hNorm * Math.PI * 2 * pose.turns - Math.PI * 0.5;
+        const radius = (1 - hNorm) * maxR * 1.06;
         const { sx, sy } = project3D(
           Math.cos(angle) * radius,
           hNorm * (treeH + 14),
@@ -303,8 +312,7 @@
           cx,
           baseY
         );
-        const alpha = ratio * ratio * 0.75;
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = ratio * ratio * 0.72;
         const sp = ratio > 0.75 ? GLOW_WHITE_LG : GLOW_ICE_MD;
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
@@ -361,19 +369,29 @@
       const maxR = 195.0;
 
       const starPose = getClimbingStarPose(time, cx, baseY, treeH, maxR);
+      const revealFront = starPose.hNorm; // 星星爬到的高度，决定树体点亮进度
 
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
+      // 1. 地面同心星轨波纹（随开场逐步亮起）
+      const floorReveal = clamp01(time / 1.4);
       for (const rp of groundRipples) {
+        const ringAlpha = clamp01((floorReveal - rp.ringIdx * 0.14) / 0.45);
+        if (ringAlpha <= 0.01) continue;
         const a = rp.angle + time * rp.speed;
         const r = maxR * rp.ringR;
         const { sx, sy } = project3D(Math.cos(a) * r, 0, Math.sin(a) * r, cx, baseY);
         const sp = rp.bright ? GLOW_ICE_MD : GLOW_ICE_SM;
+        ctx.globalAlpha = ringAlpha;
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
+      // 2. 树体 3D 粒子（随星星高度从下往上慢慢出现）
       for (const p of treeParticles) {
+        const appear = clamp01((revealFront - p.heightFromBase * 0.92 + 0.08) / 0.18);
+        if (appear <= 0.01) continue;
+
         const a = p.angle + time * p.speed;
         const r = p.t * maxR * p.radial;
         const y = (1.0 - p.t) * treeH;
@@ -384,36 +402,50 @@
 
         const { sx, sy } = project3D(x, y, z, cx, baseY);
         const sp = p.bright && tw > 0.35 ? GLOW_ICE_MD : GLOW_ICE_SM;
+        ctx.globalAlpha = appear;
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
+      // 3. 螺旋银白主光带（同样随星星高度展开）
       const spiralSteps = 320;
       for (let i = 0; i < spiralSteps; i++) {
         const t = i / spiralSteps;
-        const angle = t * Math.PI * 14.0 - time * 1.35;
+        const hFromBase = 1.0 - t;
+        const appear = clamp01((revealFront - hFromBase * 0.94 + 0.05) / 0.12);
+        if (appear <= 0.01) continue;
+
+        const angle = t * Math.PI * 14.0 - time * 1.15;
         const r = t * maxR * 1.03 + 3.0;
-        const y = (1.0 - t) * treeH;
+        const y = hFromBase * treeH;
         const x = Math.cos(angle) * r;
         const z = Math.sin(angle) * r;
         if (z > -maxR * 0.4) {
           const { sx, sy } = project3D(x, y, z, cx, baseY);
           const sp = i > spiralSteps - 5 ? GLOW_WHITE_LG : GLOW_ICE_MD;
+          ctx.globalAlpha = appear;
           ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
         }
       }
 
+      // 4. 彩色宝石挂球（被星星经过后才亮起）
       for (const o of ornaments) {
-        const a = o.angle + time * 0.32;
+        const appear = clamp01((revealFront - o.heightFromBase + 0.06) / 0.14);
+        if (appear <= 0.01) continue;
+
+        const a = o.angle + time * 0.28;
         const r = o.t * maxR * 0.92;
-        const y = (1.0 - o.t) * treeH;
+        const y = o.heightFromBase * treeH;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
         if (z > -15) {
           const { sx, sy } = project3D(x, y, z, cx, baseY);
+          ctx.globalAlpha = appear;
           ctx.drawImage(o.sprite, sx - o.sprite.width * 0.5, sy - o.sprite.height * 0.5);
         }
       }
 
+      // 5. 空中雪尘
+      ctx.globalAlpha = clamp01(time / 2.2);
       for (const d of airDust) {
         d.y += d.vy * dt;
         if (d.y > BASE_H * 0.76) d.y = 0;
@@ -423,19 +455,23 @@
 
       ctx.restore();
 
-      // 星星上升光尾与本体
-      drawStarTrail(cx, baseY, treeH, maxR, starPose.hNorm, time);
+      drawStarTrail(cx, baseY, treeH, maxR, starPose);
       drawTopStar(starPose, time);
 
-      ctx.save();
-      ctx.font = "italic 48px Georgia, 'Times New Roman', serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.shadowColor = "rgba(90, 175, 255, 0.75)";
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = "#dceeff";
-      ctx.fillText("Merry Christmas", cx, BASE_H * 0.915);
-      ctx.restore();
+      // 底部 Merry Christmas 在星星快到顶时渐显
+      const wishAlpha = clamp01((starPose.hNorm - 0.72) / 0.28);
+      if (wishAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = wishAlpha;
+        ctx.font = "italic 48px Georgia, 'Times New Roman', serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(90, 175, 255, 0.75)";
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = "#dceeff";
+        ctx.fillText("Merry Christmas", cx, BASE_H * 0.915);
+        ctx.restore();
+      }
 
       requestAnimationFrame(render);
     }
