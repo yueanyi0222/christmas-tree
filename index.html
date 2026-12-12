@@ -74,7 +74,7 @@
       return ((a % twoPi) + twoPi) % twoPi;
     }
 
-    // 静态底景：深空渐变 + 极淡银河雾 + 冰湖 + 远山 + 左侧装饰代码
+    // 静态底景：多段渐变夜空 + 侧向星云辉光 + 银河雾 + 冰湖 + 远山 + 左侧装饰代码
     function buildBackground() {
       const bg = document.createElement("canvas");
       bg.width = BASE_W;
@@ -82,20 +82,38 @@
       const g = bg.getContext("2d");
       const horizonY = Math.floor(BASE_H * 0.72);
 
+      // 垂直渐变夜空（深靛紫 -> 午夜蓝 -> 幽蓝 -> 地平线冰青蓝）
       const skyGrad = g.createLinearGradient(0, 0, 0, horizonY);
-      skyGrad.addColorStop(0, "#02040c");
-      skyGrad.addColorStop(0.55, "#061124");
-      skyGrad.addColorStop(1, "#0d1d36");
+      skyGrad.addColorStop(0.0, "#050718");
+      skyGrad.addColorStop(0.28, "#0b1433");
+      skyGrad.addColorStop(0.62, "#0c2244");
+      skyGrad.addColorStop(0.88, "#13355c");
+      skyGrad.addColorStop(1.0, "#1c4d73");
       g.fillStyle = skyGrad;
       g.fillRect(0, 0, BASE_W, horizonY);
 
-      // 斜向极淡银河雾带，增加夜空层次
+      // 左右与中心微弱渐变光晕，打破纯竖向单调感
+      const leftGlow = g.createRadialGradient(BASE_W * 0.16, horizonY * 0.32, 10, BASE_W * 0.16, horizonY * 0.32, BASE_W * 0.46);
+      leftGlow.addColorStop(0, "rgba(76, 54, 158, 0.24)");
+      leftGlow.addColorStop(0.6, "rgba(32, 64, 138, 0.08)");
+      leftGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.fillStyle = leftGlow;
+      g.fillRect(0, 0, BASE_W, horizonY);
+
+      const rightGlow = g.createRadialGradient(BASE_W * 0.86, horizonY * 0.45, 10, BASE_W * 0.86, horizonY * 0.45, BASE_W * 0.48);
+      rightGlow.addColorStop(0, "rgba(26, 138, 178, 0.22)");
+      rightGlow.addColorStop(0.65, "rgba(22, 74, 128, 0.07)");
+      rightGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.fillStyle = rightGlow;
+      g.fillRect(0, 0, BASE_W, horizonY);
+
+      // 斜向极淡银河雾带
       g.save();
       g.translate(BASE_W * 0.52, horizonY * 0.42);
       g.rotate(-0.24);
       const mwGrad = g.createRadialGradient(0, 0, 20, 0, 0, BASE_W * 0.68);
-      mwGrad.addColorStop(0, "rgba(95, 155, 235, 0.10)");
-      mwGrad.addColorStop(0.45, "rgba(55, 105, 195, 0.055)");
+      mwGrad.addColorStop(0, "rgba(128, 186, 255, 0.12)");
+      mwGrad.addColorStop(0.45, "rgba(65, 118, 210, 0.06)");
       mwGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
       g.fillStyle = mwGrad;
       g.beginPath();
@@ -104,7 +122,7 @@
       g.restore();
 
       const iceGrad = g.createLinearGradient(0, horizonY, 0, BASE_H);
-      iceGrad.addColorStop(0, "#122642");
+      iceGrad.addColorStop(0, "#15304f");
       iceGrad.addColorStop(0.45, "#0b182c");
       iceGrad.addColorStop(1, "#030710");
       g.fillStyle = iceGrad;
@@ -131,7 +149,7 @@
       g.closePath();
       g.fill();
 
-      g.strokeStyle = "rgba(110, 155, 195, 0.45)";
+      g.strokeStyle = "rgba(120, 172, 215, 0.48)";
       g.lineWidth = 1.4;
       [mountainPts.slice(1, 5), mountainPts.slice(7, 12)].forEach((ridge) => {
         g.beginPath();
@@ -160,7 +178,7 @@
         "    return drift * 0.04, (height + time) % 1"
       ];
       g.font = "13px Consolas, Menlo, Monaco, monospace";
-      g.fillStyle = "rgba(165, 205, 238, 0.34)";
+      g.fillStyle = "rgba(175, 215, 245, 0.36)";
       codeLines.forEach((line, idx) => {
         if (line) g.fillText(line, 36, 132 + idx * 21);
       });
@@ -170,7 +188,6 @@
 
     const BG_CANVAS = buildBackground();
 
-    // 分层夜空恒星（远景微星 + 冰蓝星 + 十字微芒亮星）
     const skyStars = Array.from({ length: 340 }, () => {
       const tierRoll = Math.random();
       const tier = tierRoll < 0.68 ? 0 : tierRoll < 0.92 ? 1 : 2;
@@ -190,7 +207,6 @@
       };
     });
 
-    // 偶发流星状态
     const shootingStar = {
       active: false,
       timer: 2.8,
@@ -216,7 +232,6 @@
         ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
         ctx.fill();
 
-        // 少量亮星带克制的十字微芒
         if (s.tier === 2 && tw > 0.65) {
           const arm = (7 + s.radius * 3.5) * tw;
           ctx.strokeStyle = `rgba(${s.rgb}, ${alpha * 0.55})`;
