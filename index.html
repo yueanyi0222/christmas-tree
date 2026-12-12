@@ -60,7 +60,6 @@
     const S_CYAN = makeGlowSprite(10, "205,250,255", "48,194,245", 0.55);
     const S_GOLD = makeGlowSprite(11, "255,248,214", "245,166,44", 0.9);
     const S_RED = makeGlowSprite(11, "255,224,230", "232,64,92", 0.88);
-    const S_GREEN = makeGlowSprite(11, "222,255,238", "56,204,136", 0.82);
     const S_SNOW = makeGlowSprite(5, "240,248,255", "150,205,255", 0.72);
 
     const STAR_TURNS = 3.5;
@@ -127,7 +126,7 @@
     rebuildLayout();
     window.addEventListener("resize", rebuildLayout);
 
-    const skyStars = Array.from({ length: 260 }, () => {
+    const skyStars = Array.from({ length: 280 }, () => {
       const r = Math.random();
       const tier = r < 0.72 ? 0 : r < 0.94 ? 1 : 2;
       return {
@@ -140,10 +139,43 @@
       };
     });
 
-    function drawSky(time) {
+    // 多道并行流星雨池
+    const meteors = Array.from({ length: 6 }, (_, i) => ({
+      active: false,
+      timer: 0.6 + i * 1.25 + Math.random() * 1.2,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      tailFactor: 0.16,
+      width: 1.8,
+      peakAlpha: 0.85,
+      life: 0,
+      maxLife: 0.9
+    }));
+
+    function spawnMeteor(m) {
+      const skyH = baseH * (isPortrait ? 0.56 : 0.44);
+      m.active = true;
+      m.x = baseW * (0.05 + Math.random() * 0.92);
+      m.y = baseH * 0.02 + Math.random() * skyH;
+      const dir = Math.random() < 0.82 ? 1 : -1;
+      const angle = dir > 0 ? 0.42 + Math.random() * 0.34 : Math.PI - (0.42 + Math.random() * 0.34);
+      const speed = (isPortrait ? 420 : 540) + Math.random() * 340;
+      m.vx = Math.cos(angle) * speed;
+      m.vy = Math.sin(angle) * speed;
+      m.tailFactor = 0.13 + Math.random() * 0.11;
+      m.width = 1.2 + Math.random() * 1.4;
+      m.peakAlpha = 0.55 + Math.random() * 0.38;
+      m.life = 0;
+      m.maxLife = 0.58 + Math.random() * 0.52;
+    }
+
+    function drawSkyAndMeteors(time, dt) {
       const limitY = baseH * (isPortrait ? 0.74 : 0.70);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
+
       for (const s of skyStars) {
         const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
         const alpha = (s.tier === 0 ? 0.35 : s.tier === 1 ? 0.62 : 0.85) * tw;
@@ -152,6 +184,46 @@
         ctx.arc(s.u * baseW, s.v * limitY, s.radius, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      for (const m of meteors) {
+        if (!m.active) {
+          m.timer -= dt;
+          if (m.timer <= 0) {
+            spawnMeteor(m);
+            m.timer = 1.8 + Math.random() * 4.2;
+          }
+          continue;
+        }
+
+        m.life += dt;
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        const p = m.life / m.maxLife;
+        if (p >= 1 || m.y > limitY + 40) {
+          m.active = false;
+          continue;
+        }
+
+        const env = Math.sin(p * Math.PI);
+        const alpha = env * m.peakAlpha;
+        const tailX = m.x - m.vx * m.tailFactor;
+        const tailY = m.y - m.vy * m.tailFactor;
+
+        const grad = ctx.createLinearGradient(tailX, tailY, m.x, m.y);
+        grad.addColorStop(0, "rgba(90, 185, 255, 0)");
+        grad.addColorStop(0.55, `rgba(145, 218, 255, ${alpha * 0.42})`);
+        grad.addColorStop(1, `rgba(242, 252, 255, ${alpha})`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = m.width;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(m.x, m.y);
+        ctx.stroke();
+
+        drawScaledSprite(S_WHITE, m.x, m.y, m.width * 6.5, alpha * 0.72);
+      }
+
       ctx.restore();
     }
 
@@ -186,7 +258,6 @@
       ctx.restore();
     }
 
-    // 高密度树体粒子（4200 颗，带松枝轮廓与内芯浓度）
     const treeParticles = Array.from({ length: 4200 }, () => {
       const t = Math.pow(Math.random(), 0.94);
       const h = 1.0 - t;
@@ -203,7 +274,6 @@
       };
     });
 
-    // 克制挂饰粒子（仅金/红/冰青，避免五颜六色杂乱）
     const ornaments = Array.from({ length: 40 }, (_, i) => {
       const t = 0.18 + (i / 40) * 0.78;
       const h = 1.0 - t;
@@ -214,7 +284,6 @@
       return { t, h, pathCoord, angle, sprite: sprites[i % sprites.length], phase: i * 0.7 };
     });
 
-    // 精简克制的侧边粒子装饰（礼物盒线框 + 拐杖糖 + 雨伞糖果）
     function makeGiftCloud(bx, bz, w, h, bodySprite, ribbonSprite, delay) {
       const pts = [];
       const hw = w * 0.5;
@@ -345,7 +414,7 @@
 
       ctx.globalCompositeOperation = "source-over";
       if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0);
-      drawSky(time);
+      drawSkyAndMeteors(time, dt);
 
       const cx = baseW * 0.5;
       const baseY = baseH * (isPortrait ? 0.78 : 0.80);
@@ -357,7 +426,6 @@
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      // 底部同心星轨
       const ringSweep = clamp01(time / 2.6) * 1.15;
       for (const rp of groundRings) {
         const a = clamp01((ringSweep - (rp.idx / 4 + rp.arcCoord * 0.2)) / 0.25);
@@ -368,7 +436,6 @@
         drawScaledSprite(S_ICE, p.sx, p.sy, 4.2 * p.scale, a * (0.55 - rp.idx * 0.1));
       }
 
-      // 树体粒子
       const stride = isPortrait ? 2 : 1;
       for (let i = 0; i < treeParticles.length; i += stride) {
         const p = treeParticles[i];
@@ -384,7 +451,6 @@
         drawScaledSprite(S_ICE, pos.sx, pos.sy, sz, lit * (0.52 + 0.25 * p.bough + pulse) * tw);
       }
 
-      // 螺旋灯带
       const steps = isPortrait ? 200 : 300;
       for (let i = 0; i < steps; i++) {
         const t = i / steps;
@@ -400,7 +466,6 @@
         drawScaledSprite(S_WHITE, pos.sx, pos.sy, 7.5 * pos.scale, lit * 0.65);
       }
 
-      // 挂饰光点
       for (const o of ornaments) {
         const delta = sweepFront - o.pathCoord;
         if (delta < -0.03) continue;
@@ -412,7 +477,6 @@
         drawScaledSprite(o.sprite, pos.sx, pos.sy, 11 * pos.scale, lit * breath);
       }
 
-      // 精简侧边粒子装饰
       for (const cloud of sideClouds) {
         const a = clamp01((time - cloud.delay) / 0.9);
         if (a <= 0.01) continue;
