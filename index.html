@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aurora 3D Christmas Tree</title>
+  <title>Starry 3D Christmas Tree</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -74,7 +74,7 @@
       return ((a % twoPi) + twoPi) % twoPi;
     }
 
-    // 静态底景：夜空 + 冰湖 + 远山 + 左侧装饰代码
+    // 静态底景：深空渐变 + 极淡银河雾 + 冰湖 + 远山 + 左侧装饰代码
     function buildBackground() {
       const bg = document.createElement("canvas");
       bg.width = BASE_W;
@@ -83,11 +83,25 @@
       const horizonY = Math.floor(BASE_H * 0.72);
 
       const skyGrad = g.createLinearGradient(0, 0, 0, horizonY);
-      skyGrad.addColorStop(0, "#02050f");
-      skyGrad.addColorStop(0.55, "#061224");
-      skyGrad.addColorStop(1, "#0d1d35");
+      skyGrad.addColorStop(0, "#02040c");
+      skyGrad.addColorStop(0.55, "#061124");
+      skyGrad.addColorStop(1, "#0d1d36");
       g.fillStyle = skyGrad;
       g.fillRect(0, 0, BASE_W, horizonY);
+
+      // 斜向极淡银河雾带，增加夜空层次
+      g.save();
+      g.translate(BASE_W * 0.52, horizonY * 0.42);
+      g.rotate(-0.24);
+      const mwGrad = g.createRadialGradient(0, 0, 20, 0, 0, BASE_W * 0.68);
+      mwGrad.addColorStop(0, "rgba(95, 155, 235, 0.10)");
+      mwGrad.addColorStop(0.45, "rgba(55, 105, 195, 0.055)");
+      mwGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      g.fillStyle = mwGrad;
+      g.beginPath();
+      g.ellipse(0, 0, BASE_W * 0.68, 125, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
 
       const iceGrad = g.createLinearGradient(0, horizonY, 0, BASE_H);
       iceGrad.addColorStop(0, "#122642");
@@ -156,76 +170,103 @@
 
     const BG_CANVAS = buildBackground();
 
-    // 丝滑极光幕布（离屏低分辨率合成后软放大，避免硬边）
-    const auroraBuf = document.createElement("canvas");
-    auroraBuf.width = 640;
-    auroraBuf.height = 240;
-    const abCtx = auroraBuf.getContext("2d");
+    // 分层夜空恒星（远景微星 + 冰蓝星 + 十字微芒亮星）
+    const skyStars = Array.from({ length: 340 }, () => {
+      const tierRoll = Math.random();
+      const tier = tierRoll < 0.68 ? 0 : tierRoll < 0.92 ? 1 : 2;
+      const tintPick = Math.random();
+      const rgb =
+        tintPick < 0.55 ? "225, 242, 255" :
+        tintPick < 0.85 ? "148, 208, 255" :
+                          "218, 204, 255";
+      return {
+        x: Math.random() * BASE_W,
+        y: Math.random() * BASE_H * 0.69,
+        tier,
+        rgb,
+        radius: tier === 0 ? 0.6 + Math.random() * 0.8 : tier === 1 ? 1.1 + Math.random() * 1.1 : 1.7 + Math.random() * 1.1,
+        speed: 0.9 + Math.random() * 2.1,
+        phase: Math.random() * Math.PI * 2
+      };
+    });
 
-    function drawSilkAurora(time) {
-      const bw = auroraBuf.width;
-      const bh = auroraBuf.height;
-      abCtx.clearRect(0, 0, bw, bh);
-      abCtx.globalCompositeOperation = "lighter";
+    // 偶发流星状态
+    const shootingStar = {
+      active: false,
+      timer: 2.8,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      life: 0,
+      maxLife: 1.0
+    };
 
-      const ribbons = [
-        { amp: 24, freq: 0.011, speed: 0.42, y0: 92, thick: 82, c1: "40, 235, 195", c2: "45, 135, 255", alpha: 0.24 },
-        { amp: 32, freq: 0.008, speed: -0.28, y0: 72, thick: 96, c1: "72, 210, 255", c2: "152, 96, 245", alpha: 0.20 },
-        { amp: 18, freq: 0.015, speed: 0.62, y0: 112, thick: 64, c1: "52, 245, 180", c2: "30, 175, 235", alpha: 0.16 }
-      ];
-
-      for (const r of ribbons) {
-        const grad = abCtx.createLinearGradient(0, 0, bw, 0);
-        grad.addColorStop(0.0, `rgba(${r.c1}, 0)`);
-        grad.addColorStop(0.22, `rgba(${r.c1}, ${r.alpha})`);
-        grad.addColorStop(0.55, `rgba(${r.c2}, ${r.alpha * 1.15})`);
-        grad.addColorStop(0.82, `rgba(${r.c1}, ${r.alpha})`);
-        grad.addColorStop(1.0, `rgba(${r.c1}, 0)`);
-
-        abCtx.beginPath();
-        for (let x = 0; x <= bw; x += 8) {
-          const y = r.y0 + Math.sin(x * r.freq + time * r.speed) * r.amp + Math.cos(x * r.freq * 0.5 - time * 0.2) * 10;
-          if (x === 0) abCtx.moveTo(x, y);
-          else abCtx.lineTo(x, y);
-        }
-        abCtx.lineWidth = r.thick;
-        abCtx.lineCap = "round";
-        abCtx.strokeStyle = grad;
-        abCtx.stroke();
-      }
-
-      // 垂落极光光丝（细密、柔和，按波浪轮廓往下拉）
-      for (let i = 0; i < 140; i++) {
-        const x = (i / 140) * bw + Math.sin(time * 0.35 + i) * 4;
-        const topY = 58 + Math.sin(x * 0.011 + time * 0.42) * 24;
-        const rayH = 55 + 75 * (0.5 + 0.5 * Math.sin(i * 1.7 + time * 0.9));
-        const pick = i % 3;
-        const col = pick === 0 ? "55, 235, 198" : pick === 1 ? "75, 185, 255" : "156, 118, 248";
-        const gRay = abCtx.createLinearGradient(0, topY, 0, topY + rayH);
-        gRay.addColorStop(0, `rgba(${col}, 0)`);
-        gRay.addColorStop(0.35, `rgba(${col}, 0.09)`);
-        gRay.addColorStop(1, `rgba(${col}, 0)`);
-        abCtx.fillStyle = gRay;
-        abCtx.fillRect(x, topY, 2.2, rayH);
-      }
-
-      // 边缘羽化遮罩，融入夜空不留框
-      abCtx.globalCompositeOperation = "destination-in";
-      const vMask = abCtx.createLinearGradient(0, 0, 0, bh);
-      vMask.addColorStop(0, "rgba(0,0,0,0)");
-      vMask.addColorStop(0.22, "rgba(0,0,0,1)");
-      vMask.addColorStop(0.78, "rgba(0,0,0,0.65)");
-      vMask.addColorStop(1, "rgba(0,0,0,0)");
-      abCtx.fillStyle = vMask;
-      abCtx.fillRect(0, 0, bw, bh);
-
+    function updateAndDrawStarfield(time, dt) {
       ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      ctx.filter = "blur(10px)";
-      ctx.drawImage(auroraBuf, 0, 12, BASE_W, 390);
-      ctx.filter = "blur(2px)";
-      ctx.globalAlpha = 0.65;
-      ctx.drawImage(auroraBuf, 0, 18, BASE_W, 370);
+      ctx.globalCompositeOperation = "lighter";
+
+      for (const s of skyStars) {
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
+        const baseAlpha = s.tier === 0 ? 0.42 : s.tier === 1 ? 0.72 : 0.92;
+        const alpha = baseAlpha * tw;
+
+        ctx.fillStyle = `rgba(${s.rgb}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 少量亮星带克制的十字微芒
+        if (s.tier === 2 && tw > 0.65) {
+          const arm = (7 + s.radius * 3.5) * tw;
+          ctx.strokeStyle = `rgba(${s.rgb}, ${alpha * 0.55})`;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(s.x - arm, s.y);
+          ctx.lineTo(s.x + arm, s.y);
+          ctx.moveTo(s.x, s.y - arm * 0.85);
+          ctx.lineTo(s.x, s.y + arm * 0.85);
+          ctx.stroke();
+        }
+      }
+
+      if (!shootingStar.active) {
+        shootingStar.timer -= dt;
+        if (shootingStar.timer <= 0) {
+          shootingStar.active = true;
+          shootingStar.x = BASE_W * (0.14 + Math.random() * 0.68);
+          shootingStar.y = BASE_H * (0.05 + Math.random() * 0.22);
+          const angle = 0.48 + Math.random() * 0.26;
+          const speed = 520 + Math.random() * 240;
+          shootingStar.vx = Math.cos(angle) * speed;
+          shootingStar.vy = Math.sin(angle) * speed;
+          shootingStar.life = 0;
+          shootingStar.maxLife = 0.75 + Math.random() * 0.35;
+          shootingStar.timer = 5.5 + Math.random() * 6.5;
+        }
+      } else {
+        shootingStar.life += dt;
+        shootingStar.x += shootingStar.vx * dt;
+        shootingStar.y += shootingStar.vy * dt;
+        const p = shootingStar.life / shootingStar.maxLife;
+        if (p >= 1) {
+          shootingStar.active = false;
+        } else {
+          const alpha = Math.sin(p * Math.PI) * 0.85;
+          const tailX = shootingStar.x - shootingStar.vx * 0.16;
+          const tailY = shootingStar.y - shootingStar.vy * 0.16;
+          const grad = ctx.createLinearGradient(tailX, tailY, shootingStar.x, shootingStar.y);
+          grad.addColorStop(0, "rgba(130, 210, 255, 0)");
+          grad.addColorStop(1, `rgba(235, 250, 255, ${alpha})`);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(tailX, tailY);
+          ctx.lineTo(shootingStar.x, shootingStar.y);
+          ctx.stroke();
+        }
+      }
+
       ctx.restore();
     }
 
@@ -434,7 +475,7 @@
 
       ctx.globalCompositeOperation = "source-over";
       ctx.drawImage(BG_CANVAS, 0, 0);
-      drawSilkAurora(time);
+      updateAndDrawStarfield(time, dt);
 
       const cx = BASE_W * 0.5;
       const baseY = BASE_H * 0.77;
