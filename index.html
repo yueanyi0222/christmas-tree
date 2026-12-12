@@ -74,25 +74,6 @@
       return ((a % twoPi) + twoPi) % twoPi;
     }
 
-    // 颗粒感极光幕布粒子（沿波浪拱形垂落，还原参考图质感）
-    const auroraDots = Array.from({ length: 1650 }, () => {
-      const u = Math.random();
-      const depth = Math.pow(Math.random(), 0.72); // 0=拱顶亮线, 1=向下垂落衰减
-      const colorPick = Math.random();
-      const rgb =
-        colorPick < 0.56 ? "56, 224, 188" :
-        colorPick < 0.82 ? "68, 178, 255" :
-                         "154, 122, 245";
-      return {
-        u,
-        depth,
-        rgb,
-        size: 0.7 + Math.random() * 1.9,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.12 + Math.random() * 0.25
-      };
-    });
-
     // 静态底景：夜空 + 冰湖 + 远山 + 左侧装饰代码
     function buildBackground() {
       const bg = document.createElement("canvas");
@@ -102,9 +83,9 @@
       const horizonY = Math.floor(BASE_H * 0.72);
 
       const skyGrad = g.createLinearGradient(0, 0, 0, horizonY);
-      skyGrad.addColorStop(0, "#02050e");
-      skyGrad.addColorStop(0.6, "#061122");
-      skyGrad.addColorStop(1, "#0d1d34");
+      skyGrad.addColorStop(0, "#02050f");
+      skyGrad.addColorStop(0.55, "#061224");
+      skyGrad.addColorStop(1, "#0d1d35");
       g.fillStyle = skyGrad;
       g.fillRect(0, 0, BASE_W, horizonY);
 
@@ -175,34 +156,76 @@
 
     const BG_CANVAS = buildBackground();
 
-    function drawParticleAurora(time) {
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
+    // 丝滑极光幕布（离屏低分辨率合成后软放大，避免硬边）
+    const auroraBuf = document.createElement("canvas");
+    auroraBuf.width = 640;
+    auroraBuf.height = 240;
+    const abCtx = auroraBuf.getContext("2d");
 
-      const horizonY = BASE_H * 0.72;
-      for (const d of auroraDots) {
-        const u = (d.u + time * 0.012 * d.speed) % 1;
-        const x = u * BASE_W;
+    function drawSilkAurora(time) {
+      const bw = auroraBuf.width;
+      const bh = auroraBuf.height;
+      abCtx.clearRect(0, 0, bw, bh);
+      abCtx.globalCompositeOperation = "lighter";
 
-        // 双拱形波浪轮廓
-        const arch1 = Math.sin(u * Math.PI * 2.2 - 0.5 + time * 0.18) * 68;
-        const arch2 = Math.cos(u * Math.PI * 4.4 + 1.1 - time * 0.12) * 28;
-        const crestY = 155 - arch1 - arch2;
+      const ribbons = [
+        { amp: 24, freq: 0.011, speed: 0.42, y0: 92, thick: 82, c1: "40, 235, 195", c2: "45, 135, 255", alpha: 0.24 },
+        { amp: 32, freq: 0.008, speed: -0.28, y0: 72, thick: 96, c1: "72, 210, 255", c2: "152, 96, 245", alpha: 0.20 },
+        { amp: 18, freq: 0.015, speed: 0.62, y0: 112, thick: 64, c1: "52, 245, 180", c2: "30, 175, 235", alpha: 0.16 }
+      ];
 
-        const curtainDrop = (135 + 85 * Math.sin(u * Math.PI * 3.0 + d.phase * 0.2)) * d.depth;
-        const y = crestY + curtainDrop;
-        if (y > horizonY - 8) continue;
+      for (const r of ribbons) {
+        const grad = abCtx.createLinearGradient(0, 0, bw, 0);
+        grad.addColorStop(0.0, `rgba(${r.c1}, 0)`);
+        grad.addColorStop(0.22, `rgba(${r.c1}, ${r.alpha})`);
+        grad.addColorStop(0.55, `rgba(${r.c2}, ${r.alpha * 1.15})`);
+        grad.addColorStop(0.82, `rgba(${r.c1}, ${r.alpha})`);
+        grad.addColorStop(1.0, `rgba(${r.c1}, 0)`);
 
-        const twinkle = 0.45 + 0.55 * Math.sin(time * 1.8 + d.phase + u * 24);
-        const fade = (1 - d.depth) * (1 - d.depth * 0.65);
-        const alpha = fade * twinkle * 0.42;
-
-        ctx.fillStyle = `rgba(${d.rgb}, ${alpha})`;
-        ctx.beginPath();
-        ctx.arc(x, y, d.size * (0.75 + (1 - d.depth) * 0.55), 0, Math.PI * 2);
-        ctx.fill();
+        abCtx.beginPath();
+        for (let x = 0; x <= bw; x += 8) {
+          const y = r.y0 + Math.sin(x * r.freq + time * r.speed) * r.amp + Math.cos(x * r.freq * 0.5 - time * 0.2) * 10;
+          if (x === 0) abCtx.moveTo(x, y);
+          else abCtx.lineTo(x, y);
+        }
+        abCtx.lineWidth = r.thick;
+        abCtx.lineCap = "round";
+        abCtx.strokeStyle = grad;
+        abCtx.stroke();
       }
 
+      // 垂落极光光丝（细密、柔和，按波浪轮廓往下拉）
+      for (let i = 0; i < 140; i++) {
+        const x = (i / 140) * bw + Math.sin(time * 0.35 + i) * 4;
+        const topY = 58 + Math.sin(x * 0.011 + time * 0.42) * 24;
+        const rayH = 55 + 75 * (0.5 + 0.5 * Math.sin(i * 1.7 + time * 0.9));
+        const pick = i % 3;
+        const col = pick === 0 ? "55, 235, 198" : pick === 1 ? "75, 185, 255" : "156, 118, 248";
+        const gRay = abCtx.createLinearGradient(0, topY, 0, topY + rayH);
+        gRay.addColorStop(0, `rgba(${col}, 0)`);
+        gRay.addColorStop(0.35, `rgba(${col}, 0.09)`);
+        gRay.addColorStop(1, `rgba(${col}, 0)`);
+        abCtx.fillStyle = gRay;
+        abCtx.fillRect(x, topY, 2.2, rayH);
+      }
+
+      // 边缘羽化遮罩，融入夜空不留框
+      abCtx.globalCompositeOperation = "destination-in";
+      const vMask = abCtx.createLinearGradient(0, 0, 0, bh);
+      vMask.addColorStop(0, "rgba(0,0,0,0)");
+      vMask.addColorStop(0.22, "rgba(0,0,0,1)");
+      vMask.addColorStop(0.78, "rgba(0,0,0,0.65)");
+      vMask.addColorStop(1, "rgba(0,0,0,0)");
+      abCtx.fillStyle = vMask;
+      abCtx.fillRect(0, 0, bw, bh);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.filter = "blur(10px)";
+      ctx.drawImage(auroraBuf, 0, 12, BASE_W, 390);
+      ctx.filter = "blur(2px)";
+      ctx.globalAlpha = 0.65;
+      ctx.drawImage(auroraBuf, 0, 18, BASE_W, 370);
       ctx.restore();
     }
 
@@ -411,7 +434,7 @@
 
       ctx.globalCompositeOperation = "source-over";
       ctx.drawImage(BG_CANVAS, 0, 0);
-      drawParticleAurora(time);
+      drawSilkAurora(time);
 
       const cx = BASE_W * 0.5;
       const baseY = BASE_H * 0.77;
