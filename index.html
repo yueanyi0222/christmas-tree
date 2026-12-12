@@ -23,7 +23,7 @@
     .star-hint {
       position: fixed;
       left: 50%;
-      bottom: max(28px, env(safe-area-inset-bottom));
+      bottom: max(22px, env(safe-area-inset-bottom));
       transform: translateX(-50%);
       color: rgba(215, 242, 255, 0.78);
       font-size: 13px;
@@ -127,23 +127,12 @@
       justify-content: space-between;
       gap: 12px;
     }
-    .story-dots {
-      display: flex;
-      gap: 8px;
-    }
+    .story-dots { display: flex; gap: 8px; }
     .story-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: rgba(165, 215, 255, 0.25);
-      border: none;
-      cursor: pointer;
-      padding: 0;
+      width: 8px; height: 8px; border-radius: 999px;
+      background: rgba(165, 215, 255, 0.25); border: none; cursor: pointer; padding: 0;
     }
-    .story-dot.active {
-      width: 22px;
-      background: rgba(160, 228, 255, 0.92);
-    }
+    .story-dot.active { width: 22px; background: rgba(160, 228, 255, 0.92); }
     .story-btn {
       background: rgba(92, 184, 255, 0.14);
       border: 1px solid rgba(155, 222, 255, 0.34);
@@ -153,10 +142,7 @@
       font-size: 14px;
       cursor: pointer;
     }
-    .story-btn:disabled {
-      opacity: 0.32;
-      cursor: default;
-    }
+    .story-btn:disabled { opacity: 0.32; cursor: default; }
   </style>
 </head>
 <body>
@@ -226,9 +212,7 @@
       storyBody.textContent = p.body;
       prevBtn.disabled = storyIndex === 0;
       nextBtn.textContent = storyIndex === STORY_PAGES.length - 1 ? "重新阅读" : "下一页";
-      Array.from(storyDots.children).forEach((dot, idx) => {
-        dot.classList.toggle("active", idx === storyIndex);
-      });
+      Array.from(storyDots.children).forEach((dot, idx) => dot.classList.toggle("active", idx === storyIndex));
     }
 
     STORY_PAGES.forEach((_, idx) => {
@@ -236,10 +220,7 @@
       dot.type = "button";
       dot.className = "story-dot";
       dot.setAttribute("aria-label", `第 ${idx + 1} 页`);
-      dot.addEventListener("click", () => {
-        storyIndex = idx;
-        renderStoryPage();
-      });
+      dot.addEventListener("click", () => { storyIndex = idx; renderStoryPage(); });
       storyDots.appendChild(dot);
     });
     renderStoryPage();
@@ -272,15 +253,10 @@
       storyLayer.classList.remove("open");
       storyLayer.setAttribute("aria-hidden", "true");
       startNow = performance.now();
-      setTimeout(() => {
-        inStory = false;
-        transitioning = false;
-      }, 420);
+      setTimeout(() => { inStory = false; transitioning = false; }, 420);
     }
 
-    prevBtn.addEventListener("click", () => {
-      if (storyIndex > 0) { storyIndex--; renderStoryPage(); }
-    });
+    prevBtn.addEventListener("click", () => { if (storyIndex > 0) { storyIndex--; renderStoryPage(); } });
     nextBtn.addEventListener("click", () => {
       if (storyIndex < STORY_PAGES.length - 1) { storyIndex++; renderStoryPage(); }
       else { storyIndex = 0; renderStoryPage(); }
@@ -288,9 +264,7 @@
     backBtn.addEventListener("click", exitStory);
 
     let touchStartX = 0;
-    storyLayer.addEventListener("touchstart", (e) => {
-      touchStartX = e.changedTouches[0].clientX;
-    }, { passive: true });
+    storyLayer.addEventListener("touchstart", (e) => { touchStartX = e.changedTouches[0].clientX; }, { passive: true });
     storyLayer.addEventListener("touchend", (e) => {
       const dx = e.changedTouches[0].clientX - touchStartX;
       if (dx < -48 && storyIndex < STORY_PAGES.length - 1) { storyIndex++; renderStoryPage(); }
@@ -368,15 +342,9 @@
 
       const mScale = portrait ? 0.6 : 1.0;
       const pts = [
-        [0, horizonY - 14 * mScale],
-        [w * 0.09, horizonY - 38 * mScale],
-        [w * 0.18, horizonY - 16 * mScale],
-        [w * 0.28, horizonY - 26 * mScale],
-        [w * 0.38, horizonY - 8 * mScale],
-        [w * 0.62, horizonY - 8 * mScale],
-        [w * 0.74, horizonY - 24 * mScale],
-        [w * 0.84, horizonY - 40 * mScale],
-        [w * 0.92, horizonY - 18 * mScale],
+        [0, horizonY - 14 * mScale], [w * 0.09, horizonY - 38 * mScale], [w * 0.18, horizonY - 16 * mScale],
+        [w * 0.28, horizonY - 26 * mScale], [w * 0.38, horizonY - 8 * mScale], [w * 0.62, horizonY - 8 * mScale],
+        [w * 0.74, horizonY - 24 * mScale], [w * 0.84, horizonY - 40 * mScale], [w * 0.92, horizonY - 18 * mScale],
         [w, horizonY - 12 * mScale]
       ];
       g.save();
@@ -597,6 +565,14 @@
       }
     });
 
+    // 顶部粒子爱心点云
+    const heartParticles = Array.from({ length: 76 }, (_, i) => {
+      const u = (i / 76) * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(u), 3);
+      const hy = 13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u);
+      return { x: hx * 1.45, y: -hy * 1.45, phase: i * 0.35, bright: i % 6 === 0 };
+    });
+
     function project3D(x, y, z, cx, baseY) {
       const fov = isPortrait ? 650 : 700;
       const camZ = isPortrait ? 565 : 520;
@@ -614,6 +590,41 @@
     }
 
     let lastStarScreen = { x: 0, y: 0, settled: false };
+
+    function drawTopHeartAndGreeting(pose, time) {
+      if (pose.climbing) return;
+      const settleTime = Math.max(0, time - CLIMB_DURATION);
+      const heartAlpha = clamp01((settleTime - 0.35) / 0.85);
+      if (heartAlpha <= 0.01) return;
+
+      const beat = 0.94 + 0.09 * Math.sin(time * 4.4);
+      const heartY = pose.sy - (isPortrait ? 86 : 78);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      drawScaledSprite(S_RED, pose.sx, heartY, 72 * beat, heartAlpha * 0.38);
+      for (const p of heartParticles) {
+        const px = pose.sx + p.x * beat;
+        const py = heartY + p.y * beat;
+        const tw = 0.72 + 0.28 * Math.sin(time * 3.8 + p.phase);
+        drawScaledSprite(p.bright ? S_WHITE : S_RED, px, py, (p.bright ? 9.5 : 8.2) * beat, heartAlpha * tw);
+      }
+
+      const textAlpha = clamp01((settleTime - 1.15) / 0.95);
+      if (textAlpha > 0.01) {
+        const fontSize = isPortrait ? 30 : 34;
+        ctx.globalAlpha = textAlpha;
+        ctx.font = `600 ${fontSize}px "Georgia", "Times New Roman", serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(110, 205, 255, 0.85)";
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = "#f4fbff";
+        ctx.fillText("merry christmas", pose.sx, heartY - (isPortrait ? 52 : 48));
+      }
+      ctx.restore();
+    }
 
     function drawHexStar(pose, time) {
       const pulse = 0.88 + 0.18 * Math.sin(time * 4.2);
@@ -698,8 +709,8 @@
 
       const cx = baseW * 0.5;
       const baseY = baseH * (isPortrait ? 0.78 : 0.80);
-      const treeH = isPortrait ? 480 : 455;
-      const maxR = isPortrait ? 240 : 230;
+      const treeH = isPortrait ? 470 : 445;
+      const maxR = isPortrait ? 235 : 225;
       const pose = getStarPose(time, cx, baseY, treeH, maxR);
       const sweepFront = pose.hNorm;
 
@@ -770,6 +781,7 @@
 
       drawSnow(time, dt);
       drawHexStar(pose, time);
+      drawTopHeartAndGreeting(pose, time);
 
       const showHint = !inStory && !transitioning && lastStarScreen.settled;
       starHint.classList.toggle("visible", showHint);
