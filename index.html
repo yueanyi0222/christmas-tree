@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>xmas.js · Blue Aurora Christmas Tree</title>
+  <title>xmas.js · Blue Aurora</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #030712;
+      background: #02050c;
       user-select: none;
     }
     canvas {
@@ -19,70 +19,74 @@
       height: 100vh;
     }
 
-    /* 左侧 xmas.js 代码面板 */
     .code-panel {
       position: fixed;
-      left: 3.5vw;
-      top: 7vh;
-      width: min(320px, 34vw);
+      left: 3.2vw;
+      top: 5.5vh;
+      width: min(330px, 34vw);
       z-index: 2;
       pointer-events: none;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: rgba(185, 224, 255, 0.86);
+      color: rgba(185, 224, 255, 0.88);
     }
     .code-header {
       display: flex;
       align-items: center;
       gap: 10px;
       font-size: 12px;
-      color: rgba(145, 198, 245, 0.75);
-      margin-bottom: 14px;
+      color: rgba(145, 204, 255, 0.72);
+      margin-bottom: 16px;
     }
-    .code-header .line {
+    .code-header .bar {
       flex: 1;
       height: 1px;
-      background: linear-gradient(90deg, rgba(96, 185, 255, 0.45), transparent);
-    }
-    .code-lines {
-      font-size: clamp(11px, 1.05vw, 13.5px);
-      line-height: 1.75;
-      white-space: pre;
+      background: linear-gradient(90deg, rgba(110, 200, 255, 0.45), transparent);
     }
     .code-line {
+      font-size: clamp(11px, 1.02vw, 13px);
+      line-height: 1.72;
+      white-space: pre;
       opacity: 0;
-      transform: translateY(6px);
-      transition: opacity 0.5s ease, transform 0.5s ease;
+      transform: translateY(5px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
     }
     .code-line.show {
       opacity: 1;
       transform: translateY(0);
     }
-    .cm { color: rgba(110, 165, 215, 0.72); }
-    .kw { color: #67c5ff; }
-    .fn { color: #a8e4ff; }
-    .str { color: #8be9fd; }
+    .ln { color: rgba(105, 145, 185, 0.65); }
+    .cm { color: rgba(115, 165, 210, 0.78); }
+    .kw { color: #5cc8ff; }
+    .fn { color: #b8ecff; }
+    .active-line { text-shadow: 0 0 12px rgba(96, 205, 255, 0.65); }
 
-    /* 右侧手写体祝福 */
-    .wish {
+    .wish-wrap {
       position: fixed;
-      right: 5.5vw;
+      right: 5vw;
       top: 34vh;
+      width: min(440px, 38vw);
       z-index: 2;
       pointer-events: none;
-      opacity: 0;
-      transform: translateY(10px);
-      transition: opacity 1.4s ease, transform 1.4s ease;
-      font-family: "Snell Roundhand", "Brush Script MT", "Segoe Script", Georgia, serif;
-      font-style: italic;
-      font-size: clamp(34px, 5.2vw, 76px);
-      color: #dff4ff;
-      text-shadow:
-        0 0 14px rgba(86, 192, 255, 0.85),
-        0 0 36px rgba(24, 128, 255, 0.55);
+      filter: drop-shadow(0 0 14px rgba(72, 198, 255, 0.72))
+              drop-shadow(0 0 34px rgba(20, 128, 255, 0.48));
     }
-    .wish.show {
-      opacity: 0.95;
-      transform: translateY(0);
+    .wish-wrap svg {
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+    .wish-path {
+      fill: none;
+      stroke: #e6f8ff;
+      stroke-width: 3.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 1600;
+      stroke-dashoffset: 1600;
+      transition: stroke-dashoffset 2.6s cubic-bezier(0.22, 0.7, 0.3, 1);
+    }
+    .wish-wrap.draw .wish-path {
+      stroke-dashoffset: 0;
     }
   </style>
 </head>
@@ -92,42 +96,50 @@
   <aside class="code-panel" aria-hidden="true">
     <div class="code-header">
       <span>xmas.js</span>
-      <span class="line"></span>
+      <span class="bar"></span>
     </div>
-    <div class="code-lines" id="codeLines"></div>
+    <div id="codeLines"></div>
   </aside>
 
-  <div class="wish" id="wishText">Merry Christmas</div>
+  <div class="wish-wrap" id="wishWrap" aria-hidden="true">
+    <svg viewBox="0 0 560 150">
+      <text
+        x="20"
+        y="105"
+        font-family="'Snell Roundhand', 'Brush Script MT', 'Segoe Script', Georgia, serif"
+        font-style="italic"
+        font-size="86"
+        class="wish-path"
+      >Merry Christmas</text>
+    </svg>
+  </div>
 
   <script>
-    // 左侧逐行代码动画
-    const snippets = [
+    const linesData = [
       '<span class="cm">// Christmas Eve</span>',
       '<span class="kw">const</span> tree = <span class="kw">new</span> <span class="fn">Pine</span>()',
       '',
       '<span class="kw">const</span> wind = dust.<span class="fn">drift</span>();',
       '<span class="kw">await</span> wind.<span class="fn">ripen</span>();',
-      'iceBlue.<span class="fn">growTree</span>();',
+      'sapphire.<span class="fn">growTree</span>();',
       'aurora.<span class="fn">weaveGarland</span>();',
       '',
       'frost.<span class="fn">lightBulbs</span>();',
-      'sapphire.<span class="fn">hangOrnaments</span>();',
-      'silver.<span class="fn">greenTrunk</span>();',
-      'sky.<span class="fn">add</span>(blueAurora);',
+      'ice.<span class="fn">hangOrnaments</span>();',
+      'cobalt.<span class="fn">greenTrunk</span>();',
+      'tree.<span class="fn">tip</span> = star();',
+      'sky.<span class="fn">add</span>(aurora);',
       'dust.<span class="fn">settle</span>(gentle);'
     ];
-    const codeContainer = document.getElementById("codeLines");
-    snippets.forEach((html, idx) => {
-      const div = document.createElement("div");
-      div.className = "code-line";
-      div.innerHTML = `<span class="cm">${String(idx + 1).padStart(2, "0")}  </span>${html}`;
-      codeContainer.appendChild(div);
-      setTimeout(() => div.classList.add("show"), 450 + idx * 240);
-    });
 
-    setTimeout(() => {
-      document.getElementById("wishText").classList.add("show");
-    }, 3400);
+    const codeBox = document.getElementById("codeLines");
+    const lineEls = linesData.map((html, i) => {
+      const el = document.createElement("div");
+      el.className = "code-line";
+      el.innerHTML = `<span class="ln">${String(i + 1).padStart(2, "0")}  </span>${html}`;
+      codeBox.appendChild(el);
+      return el;
+    });
 
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
@@ -141,202 +153,296 @@
     resize();
     window.addEventListener("resize", resize);
 
-    function makeSprite(inner, mid, outer) {
-      const c = document.createElement("canvas");
-      c.width = c.height = 64;
-      const g = c.getContext("2d");
-      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      grad.addColorStop(0, inner);
-      grad.addColorStop(0.35, mid);
-      grad.addColorStop(1, outer);
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 64, 64);
-      return c;
+    // 预生成竖向极光幕布离屏层（还原视频中垂落光柱感）
+    const auroraCanvas = document.createElement("canvas");
+    const actx = auroraCanvas.getContext("2d");
+
+    function buildAuroraTexture() {
+      auroraCanvas.width = 900;
+      auroraCanvas.height = 360;
+      actx.clearRect(0, 0, auroraCanvas.width, auroraCanvas.height);
+
+      const rays = 260;
+      for (let i = 0; i < rays; i++) {
+        const x = (i / rays) * auroraCanvas.width;
+        const width = 2 + Math.random() * 6;
+        const height = 160 + Math.random() * 180;
+        const huePick = Math.random();
+        const coreColor =
+          huePick < 0.45 ? "56, 232, 255" :
+          huePick < 0.82 ? "38, 148, 255" :
+                           "125, 198, 255";
+
+        const grad = actx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(0.22, `rgba(${coreColor}, ${0.12 + Math.random() * 0.22})`);
+        grad.addColorStop(0.68, `rgba(${coreColor}, ${0.06 + Math.random() * 0.14})`);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+
+        actx.fillStyle = grad;
+        actx.fillRect(x, 0, width, height);
+      }
     }
+    buildAuroraTexture();
 
-    const iceSprite = makeSprite("rgba(255,255,255,1)", "rgba(96,198,255,0.55)", "rgba(0,70,180,0)");
-    const cyanSprite = makeSprite("rgba(225,252,255,1)", "rgba(42,165,255,0.45)", "rgba(0,45,140,0)");
-    const starSprite = makeSprite("rgba(255,255,255,1)", "rgba(165,228,255,0.75)", "rgba(25,115,255,0)");
-
-    // 背景星点
-    const bgStars = Array.from({ length: 240 }, () => ({
+    // 背景星海
+    const stars = Array.from({ length: 420 }, () => ({
       x: Math.random(),
-      y: Math.random() * 0.82,
-      r: (0.6 + Math.random() * 1.4),
+      y: Math.random(),
+      r: 0.4 + Math.random() * 1.35,
       phase: Math.random() * Math.PI * 2
     }));
 
-    // 树体密集粒子（带螺旋聚拢进场动画）
-    const treeParticles = Array.from({ length: 2600 }, () => {
-      const t = Math.pow(Math.random(), 0.9);
-      const tierWave = 1 + 0.22 * Math.sin(t * 42);
-      const radiusRatio = (0.15 + 0.85 * Math.pow(Math.random(), 0.45)) * tierWave;
-      const angle = Math.random() * Math.PI * 2;
-      const delay = t * 0.45 + Math.random() * 0.25;
-      return {
+    // 树冠枝条骨架（按高度分层，模拟视频里细腻丝线与针叶交织）
+    const branches = [];
+    const tierCount = 26;
+    for (let i = 0; i < tierCount; i++) {
+      const t = i / (tierCount - 1);
+      const segments = 14 + Math.floor(t * 28);
+      branches.push({
         t,
-        angle,
-        radiusRatio,
-        speed: (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.16),
-        size: 3.5 + Math.random() * 7.5,
         phase: Math.random() * Math.PI * 2,
-        delay,
-        isCyan: Math.random() > 0.45
+        segments,
+        droop: 0.08 + t * 0.14,
+        tilt: (Math.random() - 0.5) * 0.12
+      });
+    }
+
+    // 树体星尘粒子
+    const particles = Array.from({ length: 3400 }, () => {
+      const t = Math.pow(Math.random(), 0.92);
+      const tier = Math.floor(t * tierCount);
+      const branchJitter = (Math.random() - 0.5) * 0.04;
+      const angle = Math.random() * Math.PI * 2;
+      const radial = Math.pow(Math.random(), 0.55);
+      const isGarland = Math.random() > 0.88;
+      const isBulb = !isGarland && Math.random() > 0.93;
+      return {
+        t: Math.min(1, Math.max(0.02, t + branchJitter)),
+        tier,
+        angle,
+        radial,
+        speed: (0.05 + Math.random() * 0.09) * (Math.random() < 0.5 ? -1 : 1),
+        size: isBulb ? 2.4 + Math.random() * 2.2 : 0.7 + Math.random() * 2.1,
+        phase: Math.random() * Math.PI * 2,
+        isGarland,
+        isBulb,
+        hue: Math.random() < 0.65 ? "185, 242, 255" : Math.random() < 0.85 ? "78, 194, 255" : "215, 238, 255"
       };
     });
 
-    // 蓝银挂饰灯珠
-    const bulbs = Array.from({ length: 75 }, (_, i) => ({
-      t: 0.1 + (i / 75) * 0.86,
-      angle: i * 2.39996,
-      radiusRatio: 0.72 + (i % 3) * 0.12,
-      size: 7 + (i % 3) * 3,
-      phase: i * 0.7
+    // 彗星拖尾粒子（开场 0~4.5s 冲向树冠）
+    const cometTrail = Array.from({ length: 140 }, (_, i) => ({
+      offset: i / 140,
+      spread: (Math.random() - 0.5) * 34
     }));
 
-    function drawAurora(time) {
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      const curtains = [
-        { yBase: h * 0.18, amp: h * 0.06, freq: 0.0022, speed: 0.45, color: "rgba(18, 125, 255, 0.22)" },
-        { yBase: h * 0.25, amp: h * 0.075, freq: 0.0017, speed: -0.32, color: "rgba(45, 212, 255, 0.17)" },
-        { yBase: h * 0.12, amp: h * 0.05, freq: 0.0028, speed: 0.6, color: "rgba(72, 118, 255, 0.16)" }
-      ];
-
-      for (const c of curtains) {
-        const grad = ctx.createLinearGradient(0, c.yBase - h * 0.16, 0, c.yBase + h * 0.26);
-        grad.addColorStop(0, "rgba(0,0,0,0)");
-        grad.addColorStop(0.45, c.color);
-        grad.addColorStop(1, "rgba(0,0,0,0)");
-
-        ctx.beginPath();
-        ctx.moveTo(0, h * 0.6);
-        for (let x = 0; x <= w; x += 28) {
-          const wave =
-            Math.sin(x * c.freq + time * c.speed) * c.amp +
-            Math.cos(x * c.freq * 2.1 - time * c.speed * 0.7) * (c.amp * 0.4);
-          ctx.lineTo(x, c.yBase + wave);
-        }
-        ctx.lineTo(w, h * 0.6);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    function drawTopStar(cx, cy, radius, alpha, time) {
+    function drawStarShape(cx, cy, r, alpha) {
       if (alpha <= 0.01) return;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = alpha;
 
-      const s = radius * 4.2;
-      ctx.drawImage(starSprite, -s / 2, -s / 2, s, s);
+      // 外围冷蓝光晕
+      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3.2);
+      glow.addColorStop(0, "rgba(225, 248, 255, 0.9)");
+      glow.addColorStop(0.35, "rgba(68, 188, 255, 0.35)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 3.2, 0, Math.PI * 2);
+      ctx.fill();
 
-      ctx.rotate(Math.sin(time * 0.8) * 0.08);
+      // 五角星轮廓描边 + 内部微光
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
-        const r = i % 2 === 0 ? radius : radius * 0.42;
+        const rad = i % 2 === 0 ? r : r * 0.43;
         const a = (i * Math.PI) / 5 - Math.PI / 2;
-        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        const x = Math.cos(a) * rad;
+        const y = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.fillStyle = "#eef9ff";
-      ctx.shadowColor = "#58c4ff";
-      ctx.shadowBlur = 24;
+      ctx.fillStyle = "rgba(195, 240, 255, 0.25)";
       ctx.fill();
+      ctx.lineWidth = Math.max(1.4, r * 0.085);
+      ctx.strokeStyle = "#eefaff";
+      ctx.stroke();
       ctx.restore();
     }
 
-    const startTime = performance.now();
+    function drawVerticalAurora(elapsed, time) {
+      const alpha = Math.min(1, Math.max(0, (elapsed - 6.8) / 3.2));
+      if (alpha <= 0.01) return;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = alpha * 0.92;
+
+      const bands = [
+        { y: h * 0.02, h: h * 0.42, speed: 18, sway: 26, scaleX: 1.45 },
+        { y: h * 0.06, h: h * 0.36, speed: -12, sway: 38, scaleX: 1.25 }
+      ];
+
+      for (let b = 0; b < bands.length; b++) {
+        const band = bands[b];
+        const shift = ((time * band.speed) % (auroraCanvas.width * band.scaleX));
+        for (let repeat = -1; repeat <= 2; repeat++) {
+          const x = repeat * auroraCanvas.width * band.scaleX - shift;
+          const waveY = band.y + Math.sin(time * 0.7 + repeat + b) * band.sway;
+          ctx.drawImage(
+            auroraCanvas,
+            x,
+            waveY,
+            auroraCanvas.width * band.scaleX,
+            band.h
+          );
+        }
+      }
+      ctx.restore();
+    }
+
+    // 同步代码行与手写祝福时间轴
+    const delays = [500, 950, 1400, 1850, 2450, 3150, 3850, 4400, 4950, 5500, 6100, 6750, 7450, 8200];
+    delays.forEach((ms, i) => {
+      setTimeout(() => {
+        lineEls[i].classList.add("show");
+        if (i > 0) lineEls[i - 1].classList.remove("active-line");
+        lineEls[i].classList.add("active-line");
+      }, ms);
+    });
+    setTimeout(() => {
+      document.getElementById("wishWrap").classList.add("draw");
+    }, 8800);
+
+    const t0 = performance.now();
 
     function render(now) {
-      const elapsed = (now - startTime) * 0.001;
+      const elapsed = (now - t0) * 0.001;
       const time = now * 0.001;
 
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#030a18");
-      bg.addColorStop(0.55, "#051226");
-      bg.addColorStop(1, "#02050d");
+      // 深邃极夜背景
+      const bg = ctx.createRadialGradient(w * 0.52, h * 0.45, 0, w * 0.52, h * 0.5, Math.max(w, h) * 0.75);
+      bg.addColorStop(0, "#071529");
+      bg.addColorStop(0.55, "#030914");
+      bg.addColorStop(1, "#010308");
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
       // 背景星点
-      for (const st of bgStars) {
-        const a = 0.25 + 0.55 * Math.sin(time * 2 + st.phase);
-        ctx.fillStyle = `rgba(195, 232, 255, ${a})`;
+      for (const s of stars) {
+        const a = 0.18 + 0.55 * (0.5 + 0.5 * Math.sin(time * 1.8 + s.phase));
+        ctx.fillStyle = `rgba(190, 232, 255, ${a})`;
         ctx.beginPath();
-        ctx.arc(st.x * w, st.y * h, st.r * dpr, 0, Math.PI * 2);
+        ctx.arc(s.x * w, s.y * h, s.r * dpr, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      drawAurora(time);
+      drawVerticalAurora(elapsed, time);
 
       const cx = w * 0.52;
-      const topY = h * 0.14;
-      const treeH = h * 0.74;
-      const maxR = Math.min(w, h) * 0.34;
+      const topY = h * 0.15;
+      const treeH = h * 0.73;
+      const maxR = Math.min(w, h) * 0.32;
 
-      // 树干微光
-      const trunkAlpha = Math.min(1, Math.max(0, (elapsed - 1.4) / 1.5));
-      if (trunkAlpha > 0) {
+      // 开场彗星尘埃冲入
+      if (elapsed < 4.6) {
+        const p = Math.min(1, elapsed / 3.4);
+        const headX = cx + (1 - p) * w * 0.22;
+        const headY = topY + treeH * 0.28 - p * treeH * 0.22;
         ctx.save();
-        ctx.globalAlpha = trunkAlpha * 0.55;
-        ctx.fillStyle = "#18395e";
-        ctx.fillRect(cx - maxR * 0.06, topY + treeH * 0.94, maxR * 0.12, treeH * 0.08);
+        ctx.globalCompositeOperation = "lighter";
+        for (const c of cometTrail) {
+          const tx = headX + c.offset * w * 0.26;
+          const ty = headY + c.offset * h * 0.34 + Math.sin(c.offset * 14 + time * 4) * c.spread * dpr;
+          const alpha = (1 - c.offset) * (1 - p * 0.65) * 0.75;
+          ctx.fillStyle = `rgba(145, 225, 255, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(tx, ty, (2.2 - c.offset * 1.4) * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
+      // 树干细光柱
+      const trunkAlpha = Math.min(1, Math.max(0, (elapsed - 5.6) / 1.4));
+      if (trunkAlpha > 0) {
+        ctx.save();
+        ctx.globalAlpha = trunkAlpha * 0.75;
+        const tGrad = ctx.createLinearGradient(cx, topY + treeH * 0.88, cx, topY + treeH * 1.04);
+        tGrad.addColorStop(0, "rgba(72, 165, 255, 0.38)");
+        tGrad.addColorStop(1, "rgba(16, 52, 110, 0.85)");
+        ctx.fillStyle = tGrad;
+        ctx.fillRect(cx - maxR * 0.045, topY + treeH * 0.89, maxR * 0.09, treeH * 0.14);
+        ctx.restore();
+      }
+
+      // 树冠层叠枝条丝线（还原视频里的细密骨架感）
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
+      for (const br of branches) {
+        const reveal = Math.min(1, Math.max(0, (elapsed - (1.8 + br.t * 3.4)) / 1.5));
+        if (reveal <= 0) continue;
 
-      for (const p of treeParticles) {
-        const progress = Math.min(1, Math.max(0, (elapsed - p.delay) / 2.2));
-        const ease = 1 - Math.pow(1 - progress, 3);
-        if (ease <= 0) continue;
+        const y = topY + br.t * treeH;
+        const r = br.t * maxR;
+        const rot = time * 0.14 + br.phase * 0.2;
 
-        const spiralOffset = (1 - ease) * Math.PI * 4.5;
-        const a = p.angle + time * p.speed + spiralOffset;
-        const targetR = p.t * maxR * p.radiusRatio;
-        const r = targetR * (0.2 + 0.8 * ease) + (1 - ease) * maxR * 0.7;
+        for (let k = 0; k < br.segments; k++) {
+          const a = rot + (k / br.segments) * Math.PI * 2;
+          const z = Math.sin(a);
+          const x2 = cx + Math.cos(a) * r * (0.68 + 0.32 * Math.abs(z));
+          const y2 = y + Math.abs(Math.cos(a)) * r * br.droop + z * r * 0.06;
+          const depth = (z + 1) * 0.5;
 
-        const z = Math.sin(a);
-        const targetY = topY + p.t * treeH + z * targetR * 0.12;
-        const y = targetY + (1 - ease) * h * 0.25;
-        const x = cx + Math.cos(a) * r;
+          ctx.strokeStyle = `rgba(115, 206, 255, ${reveal * (0.08 + depth * 0.22)})`;
+          ctx.lineWidth = (0.7 + depth * 1.1) * dpr;
+          ctx.beginPath();
+          ctx.moveTo(cx, y - treeH * 0.02);
+          ctx.quadraticCurveTo((cx + x2) * 0.5, y - r * 0.06, x2, y2);
+          ctx.stroke();
+        }
+      }
 
+      // 密集粒子与螺旋灯带
+      for (const pt of particles) {
+        const reveal = Math.min(1, Math.max(0, (elapsed - (1.4 + pt.t * 3.8)) / 1.8));
+        if (reveal <= 0) continue;
+
+        const ease = 1 - Math.pow(1 - reveal, 3);
+        const spiral = pt.isGarland
+          ? pt.t * Math.PI * 19 - time * 0.65
+          : pt.angle + time * pt.speed + (1 - ease) * Math.PI * 3;
+
+        const r = pt.isGarland
+          ? pt.t * maxR * 1.03
+          : pt.t * maxR * (0.18 + 0.84 * pt.radial) * (0.35 + 0.65 * ease);
+
+        const z = Math.sin(spiral);
         const depth = (z + 1) * 0.5;
-        const twinkle = 0.6 + 0.4 * Math.sin(time * 3.2 + p.phase);
-        ctx.globalAlpha = ease * (0.22 + depth * 0.72) * twinkle;
+        const x = cx + Math.cos(spiral) * r;
+        const y = topY + pt.t * treeH + z * r * 0.08 + (1 - ease) * h * 0.14;
 
-        const sz = p.size * dpr * (0.55 + depth * 0.65);
-        ctx.drawImage(p.isCyan ? cyanSprite : iceSprite, x - sz / 2, y - sz / 2, sz, sz);
+        const twinkle = 0.55 + 0.45 * Math.sin(time * 2.8 + pt.phase);
+        const alpha = ease * (pt.isGarland ? 0.85 : 0.25 + depth * 0.68) * twinkle;
+
+        ctx.fillStyle = pt.isBulb
+          ? `rgba(235, 252, 255, ${alpha})`
+          : `rgba(${pt.hue}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, pt.size * dpr * (0.55 + depth * 0.55), 0, Math.PI * 2);
+        ctx.fill();
       }
-
-      // 挂饰灯珠
-      const bulbAlpha = Math.min(1, Math.max(0, (elapsed - 1.8) / 1.5));
-      for (const b of bulbs) {
-        const a = b.angle + time * 0.14;
-        const r = b.t * maxR * b.radiusRatio;
-        const z = Math.sin(a);
-        const x = cx + Math.cos(a) * r;
-        const y = topY + b.t * treeH + z * r * 0.12;
-        const pulse = 0.45 + 0.55 * Math.sin(time * 2.6 + b.phase);
-        ctx.globalAlpha = bulbAlpha * pulse * ((z + 1) * 0.45 + 0.25);
-        const sz = b.size * dpr;
-        ctx.drawImage(iceSprite, x - sz / 2, y - sz / 2, sz, sz);
-      }
-
       ctx.restore();
 
-      const starAlpha = Math.min(1, Math.max(0, (elapsed - 2.3) / 1.2));
-      const starRadius = Math.min(w, h) * (0.035 + Math.sin(time * 3) * 0.004);
-      drawTopStar(cx, topY - 4 * dpr, starRadius, starAlpha, time);
+      // 树顶五角星
+      const starAlpha = Math.min(1, Math.max(0, (elapsed - 6.2) / 1.2));
+      const starR = Math.min(w, h) * (0.038 + Math.sin(time * 2.5) * 0.003);
+      drawStarShape(cx, topY - starR * 0.55, starR, starAlpha);
 
       requestAnimationFrame(render);
     }
