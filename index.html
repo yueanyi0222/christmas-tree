@@ -512,19 +512,19 @@
       ];
       const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
       for (const [a, b] of edges) {
-        for (let s = 0; s <= 7; s++) {
-          const k = s / 7;
+        for (let s = 0; s <= 11; s++) {
+          const k = s / 11;
           pts.push({
             x: bx + corners[a][0] + (corners[b][0] - corners[a][0]) * k,
             y: corners[a][1] + (corners[b][1] - corners[a][1]) * k,
             z: bz + corners[a][2] + (corners[b][2] - corners[a][2]) * k,
-            sprite: bodySprite, size: 3.4
+            sprite: bodySprite, size: 6.4
           });
         }
       }
-      for (let s = -5; s <= 5; s++) {
-        pts.push({ x: bx + (s / 5) * hw, y: h + 1, z: bz, sprite: ribbonSprite, size: 3.8 });
-        pts.push({ x: bx, y: h + 1, z: bz + (s / 5) * hw, sprite: ribbonSprite, size: 3.8 });
+      for (let s = -8; s <= 8; s++) {
+        pts.push({ x: bx + (s / 8) * hw, y: h + 3, z: bz, sprite: ribbonSprite, size: 7.2 });
+        pts.push({ x: bx, y: h + 3, z: bz + (s / 8) * hw, sprite: ribbonSprite, size: 7.2 });
       }
       return { pts, delay };
     }
@@ -532,28 +532,29 @@
     function makeCandyCloud(kind, bx, bz, tilt, colorSprite, delay) {
       const pts = [];
       const c = Math.cos(tilt), s = Math.sin(tilt);
-      const rot = (lx, ly) => ({ x: bx + lx * c - ly * s, y: Math.max(0, ly), z: bz });
+      const scale = 3.0;
+      const rot = (lx, ly) => ({ x: bx + lx * scale * c - ly * scale * s, y: Math.max(0, ly * scale), z: bz });
       if (kind === "umbrella") {
-        for (let i = 0; i <= 14; i++) pts.push({ ...rot(0, i * 3.8), sprite: S_ICE, size: 2.8 });
-        for (let i = 0; i <= 18; i++) {
-          const u = (i / 18) * 2 - 1;
-          pts.push({ ...rot(u * 26, 56 - u * u * 18), sprite: i % 3 === 0 ? S_WHITE : colorSprite, size: 3.6 });
+        for (let i = 0; i <= 18; i++) pts.push({ ...rot(0, i * 3.8), sprite: S_ICE, size: 5.4 });
+        for (let i = 0; i <= 26; i++) {
+          const u = (i / 26) * 2 - 1;
+          pts.push({ ...rot(u * 26, 56 - u * u * 18), sprite: i % 3 === 0 ? S_WHITE : colorSprite, size: 6.8 });
         }
       } else {
-        for (let i = 0; i <= 14; i++) pts.push({ ...rot(0, i * 3.1), sprite: i % 2 === 0 ? colorSprite : S_WHITE, size: 3.3 });
-        for (let i = 0; i <= 10; i++) {
-          const a = Math.PI - (i / 10) * Math.PI;
-          pts.push({ ...rot(9 + Math.cos(a) * 9, 43 + Math.sin(a) * 9), sprite: i % 2 === 0 ? colorSprite : S_WHITE, size: 3.3 });
+        for (let i = 0; i <= 18; i++) pts.push({ ...rot(0, i * 3.1), sprite: i % 2 === 0 ? colorSprite : S_WHITE, size: 6.2 });
+        for (let i = 0; i <= 16; i++) {
+          const a = Math.PI - (i / 16) * Math.PI;
+          pts.push({ ...rot(9 + Math.cos(a) * 9, 43 + Math.sin(a) * 9), sprite: i % 2 === 0 ? colorSprite : S_WHITE, size: 6.2 });
         }
       }
       return { pts, delay };
     }
 
     const sideClouds = [
-      makeGiftCloud(-252, 52, 34, 28, S_RED, S_GOLD, 0.25),
-      makeGiftCloud(252,  52, 34, 28, S_GOLD, S_WHITE, 0.32),
-      makeCandyCloud("cane",     -188, 78, -0.16, S_RED, 0.38),
-      makeCandyCloud("umbrella",  188, 78,  0.16, S_CYAN, 0.44)
+      makeGiftCloud(-315, 52, 102, 84, S_RED, S_GOLD, 0.25),
+      makeGiftCloud(315,  52, 102, 84, S_GOLD, S_WHITE, 0.32),
+      makeCandyCloud("cane",     -235, 78, -0.16, S_RED, 0.38),
+      makeCandyCloud("umbrella",  235, 78,  0.16, S_CYAN, 0.44)
     ];
 
     const groundRings = [];
@@ -567,7 +568,7 @@
 
     function project3D(x, y, z, cx, baseY) {
       const fov = isPortrait ? 650 : 700;
-      const camZ = isPortrait ? 620 : 565;
+      const camZ = isPortrait ? 680 : 585;
       const scale = fov / (camZ - z);
       return { sx: cx + x * scale, sy: baseY - y * scale + z * 0.22, scale };
     }
