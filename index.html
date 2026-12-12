@@ -62,6 +62,18 @@
     const GLOW_RED = makeGlowSprite(10, "255,220,225", "225,65,85", 0.85);
     const GLOW_GREEN = makeGlowSprite(10, "215,255,235", "55,195,125", 0.85);
 
+    const STAR_TURNS = 3.5;
+    const CLIMB_DURATION = 5.4;
+
+    function clamp01(v) {
+      return Math.min(1, Math.max(0, v));
+    }
+
+    function wrapAngle(a) {
+      const twoPi = Math.PI * 2;
+      return ((a % twoPi) + twoPi) % twoPi;
+    }
+
     function buildBackground() {
       const bg = document.createElement("canvas");
       bg.width = BASE_W;
@@ -180,15 +192,22 @@
 
     const BG_CANVAS = buildBackground();
 
+    // 为每颗树体粒子计算它所在的“螺旋进度”（0~1），让灯光严格沿着星星的螺旋走向点亮
     const treeParticles = Array.from({ length: 1950 }, () => {
-      const t = Math.pow(Math.random(), 0.9);
+      const t = Math.pow(Math.random(), 0.9); // 0=顶, 1=底
+      const h = 1.0 - t; // 0=底, 1=顶
       const tierWave = 1.0 + 0.15 * Math.sin(t * 34.0);
       const radial = (0.22 + 0.78 * Math.pow(Math.random(), 0.52)) * tierWave;
+      const angle = Math.random() * Math.PI * 2;
+      const spiralPhase = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
+      const pathCoord = clamp01((h * STAR_TURNS + spiralPhase * 0.65) / STAR_TURNS);
+
       return {
         t,
-        heightFromBase: 1.0 - t,
-        angle: Math.random() * Math.PI * 2,
-        speed: 0.16 + Math.random() * 0.14,
+        h,
+        pathCoord,
+        angle,
+        speed: 0.14 + Math.random() * 0.12,
         radial,
         twinkle: Math.random() * Math.PI * 2,
         bright: Math.random() > 0.82
@@ -197,30 +216,36 @@
 
     const ornaments = Array.from({ length: 36 }, (_, i) => {
       const t = 0.16 + (i / 36.0) * 0.78;
+      const h = 1.0 - t;
+      const angle = i * 2.39996;
+      const spiralPhase = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
+      const pathCoord = clamp01((h * STAR_TURNS + spiralPhase * 0.65) / STAR_TURNS);
       return {
         t,
-        heightFromBase: 1.0 - t,
-        angle: i * 2.39996,
+        h,
+        pathCoord,
+        angle,
         sprite: [GLOW_GOLD, GLOW_RED, GLOW_GREEN][i % 3]
       };
     });
 
-    // 地面同心星轨波纹（向外延展填充底部）
     const groundRipples = [];
     [1.08, 1.30, 1.54, 1.80, 2.08, 2.38].forEach((ringR, ringIdx) => {
       const count = 110 + ringIdx * 28;
       for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.04;
+        const arcCoord = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
         groundRipples.push({
           ringR,
           ringIdx,
-          angle: (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.04,
+          angle,
+          arcCoord,
           speed: (0.14 - ringIdx * 0.015) * (ringIdx % 2 ? -1 : 1),
           bright: Math.random() > 0.76
         });
       }
     });
 
-    // 底部冰面散射星尘与倒影光点
     const floorScatter = Array.from({ length: 240 }, () => ({
       x: (Math.random() - 0.5) * BASE_W * 0.82,
       z: 35 + Math.random() * 230,
@@ -234,10 +259,6 @@
       vy: 7 + Math.random() * 12,
       phase: Math.random() * Math.PI * 2
     }));
-
-    function clamp01(v) {
-      return Math.min(1, Math.max(0, v));
-    }
 
     function project3D(x, y, z, cx, baseY) {
       const fov = 640.0;
@@ -272,13 +293,11 @@
     }
 
     function getClimbingStarPose(time, cx, baseY, treeH, maxR) {
-      const climbDuration = 5.4;
-      const turns = 3.5;
-      const raw = clamp01(time / climbDuration);
+      const raw = clamp01(time / CLIMB_DURATION);
       const ease = 1 - Math.pow(1 - raw, 1.85);
 
       const hNorm = ease;
-      const angle = hNorm * Math.PI * 2 * turns - Math.PI * 0.5;
+      const angle = hNorm * Math.PI * 2 * STAR_TURNS - Math.PI * 0.5;
       const radius = (1 - hNorm) * maxR * 1.06;
 
       const x = Math.cos(angle) * radius;
@@ -298,7 +317,6 @@
         innerR: 8 * scale,
         rot,
         climbing: !isSettled,
-        turns,
         hNorm
       };
     }
@@ -313,7 +331,7 @@
       for (let i = 0; i < steps; i++) {
         const ratio = i / steps;
         const hNorm = Math.max(0, pose.hNorm - (1 - ratio) * trailSpan);
-        const angle = hNorm * Math.PI * 2 * pose.turns - Math.PI * 0.5;
+        const angle = hNorm * Math.PI * 2 * STAR_TURNS - Math.PI * 0.5;
         const radius = (1 - hNorm) * maxR * 1.06;
         const { sx, sy } = project3D(
           Math.cos(angle) * radius,
@@ -379,12 +397,12 @@
       const maxR = 215.0;
 
       const starPose = getClimbingStarPose(time, cx, baseY, treeH, maxR);
-      const revealFront = starPose.hNorm;
+      const sweepFront = starPose.hNorm; // 随星星螺旋走向推进的扫光前沿
 
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      // 树底冰面柔和反光带（填补下半部视觉）
+      // 树底冰面反光
       const floorReveal = clamp01(time / 1.4);
       const reflGrad = ctx.createRadialGradient(cx, baseY + 62, 10, cx, baseY + 68, 430);
       reflGrad.addColorStop(0, `rgba(65, 160, 255, ${0.24 * floorReveal})`);
@@ -405,9 +423,11 @@
         ctx.drawImage(sp, cx + fs.x - sp.width * 0.5, fy - sp.height * 0.5);
       }
 
-      // 地面同心星轨波纹
+      // 地面同心星轨波纹（从内圈到外圈、顺着弧度扫亮）
+      const ringSweep = clamp01(time / 2.6) * 1.15;
       for (const rp of groundRipples) {
-        const ringAlpha = clamp01((floorReveal - rp.ringIdx * 0.11) / 0.42);
+        const ringCoord = rp.ringIdx / 6 + rp.arcCoord * 0.22;
+        const ringAlpha = clamp01((ringSweep - ringCoord) / 0.24);
         if (ringAlpha <= 0.01) continue;
         const a = rp.angle + time * rp.speed;
         const r = maxR * rp.ringR;
@@ -417,59 +437,67 @@
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
-      // 树体 3D 粒子
+      // 树体 3D 粒子（严格跟随星星螺旋扫光）
       for (const p of treeParticles) {
-        const appear = clamp01((revealFront - p.heightFromBase * 0.92 + 0.08) / 0.18);
-        if (appear <= 0.01) continue;
+        const delta = sweepFront - p.pathCoord;
+        if (delta < -0.04) continue;
+        const lit = clamp01((delta + 0.04) / 0.11);
+        const pulse = Math.exp(-Math.pow(delta * 14, 2)) * 0.45; // 星星刚扫过时的亮闪
 
         const a = p.angle + time * p.speed;
         const r = p.t * maxR * p.radial;
-        const y = (1.0 - p.t) * treeH;
+        const y = p.h * treeH;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
         const tw = Math.sin(time * 3.0 + p.twinkle);
-        if (z < -maxR * 0.25 && tw < 0.2) continue;
+        if (z < -maxR * 0.25 && tw < 0.2 && pulse < 0.1) continue;
 
         const { sx, sy } = project3D(x, y, z, cx, baseY);
-        const sp = p.bright && tw > 0.35 ? GLOW_ICE_MD : GLOW_ICE_SM;
-        ctx.globalAlpha = appear;
+        const sp = pulse > 0.15 ? GLOW_WHITE_LG : (p.bright && tw > 0.35 ? GLOW_ICE_MD : GLOW_ICE_SM);
+        ctx.globalAlpha = clamp01(lit * (0.72 + pulse));
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
-      // 螺旋银白主光带
+      // 螺旋银白主光带（随星星路径逐段展开）
       const spiralSteps = 320;
       for (let i = 0; i < spiralSteps; i++) {
         const t = i / spiralSteps;
-        const hFromBase = 1.0 - t;
-        const appear = clamp01((revealFront - hFromBase * 0.94 + 0.05) / 0.12);
-        if (appear <= 0.01) continue;
-
+        const h = 1.0 - t;
         const angle = t * Math.PI * 14.0 - time * 1.15;
+        const spiralPhase = wrapAngle(angle + Math.PI * 0.5) / (Math.PI * 2);
+        const pathCoord = clamp01((h * STAR_TURNS + spiralPhase * 0.65) / STAR_TURNS);
+
+        const delta = sweepFront - pathCoord;
+        if (delta < -0.02) continue;
+        const lit = clamp01((delta + 0.02) / 0.08);
+        const pulse = Math.exp(-Math.pow(delta * 16, 2)) * 0.4;
+
         const r = t * maxR * 1.03 + 3.0;
-        const y = hFromBase * treeH;
+        const y = h * treeH;
         const x = Math.cos(angle) * r;
         const z = Math.sin(angle) * r;
         if (z > -maxR * 0.4) {
           const { sx, sy } = project3D(x, y, z, cx, baseY);
-          const sp = i > spiralSteps - 5 ? GLOW_WHITE_LG : GLOW_ICE_MD;
-          ctx.globalAlpha = appear;
+          const sp = pulse > 0.12 || i > spiralSteps - 5 ? GLOW_WHITE_LG : GLOW_ICE_MD;
+          ctx.globalAlpha = clamp01(lit * (0.78 + pulse));
           ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
         }
       }
 
-      // 彩色宝石挂球
+      // 彩色宝石挂球（被星星螺旋扫过时亮起）
       for (const o of ornaments) {
-        const appear = clamp01((revealFront - o.heightFromBase + 0.06) / 0.14);
-        if (appear <= 0.01) continue;
+        const delta = sweepFront - o.pathCoord;
+        if (delta < -0.03) continue;
+        const lit = clamp01((delta + 0.03) / 0.1);
 
         const a = o.angle + time * 0.28;
         const r = o.t * maxR * 0.92;
-        const y = o.heightFromBase * treeH;
+        const y = o.h * treeH;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
         if (z > -15) {
           const { sx, sy } = project3D(x, y, z, cx, baseY);
-          ctx.globalAlpha = appear;
+          ctx.globalAlpha = lit;
           ctx.drawImage(o.sprite, sx - o.sprite.width * 0.5, sy - o.sprite.height * 0.5);
         }
       }
