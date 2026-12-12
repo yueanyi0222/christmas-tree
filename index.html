@@ -74,6 +74,33 @@
       return ((a % twoPi) + twoPi) % twoPi;
     }
 
+    // 预生成动态极光所需的竖向光丝纹理
+    const auroraCurtain = document.createElement("canvas");
+    auroraCurtain.width = 960;
+    auroraCurtain.height = 300;
+    {
+      const ag = auroraCurtain.getContext("2d");
+      const rays = 320;
+      for (let i = 0; i < rays; i++) {
+        const x = (i / rays) * auroraCurtain.width;
+        const wRay = 1.8 + Math.random() * 5.2;
+        const hRay = 135 + Math.random() * 155;
+        const pick = Math.random();
+        const rgb =
+          pick < 0.44 ? "46, 228, 196" :
+          pick < 0.78 ? "56, 168, 255" :
+                          "158, 114, 245";
+        const grad = ag.createLinearGradient(0, 0, 0, hRay);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(0.18, `rgba(${rgb}, ${0.14 + Math.random() * 0.22})`);
+        grad.addColorStop(0.62, `rgba(${rgb}, ${0.08 + Math.random() * 0.14})`);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        ag.fillStyle = grad;
+        ag.fillRect(x, 0, wRay, hRay);
+      }
+    }
+
+    // 静态底景：夜空 + 冰湖 + 远山 + 左侧装饰代码
     function buildBackground() {
       const bg = document.createElement("canvas");
       bg.width = BASE_W;
@@ -82,9 +109,9 @@
       const horizonY = Math.floor(BASE_H * 0.72);
 
       const skyGrad = g.createLinearGradient(0, 0, 0, horizonY);
-      skyGrad.addColorStop(0, "#030712");
-      skyGrad.addColorStop(0.65, "#091529");
-      skyGrad.addColorStop(1, "#12233d");
+      skyGrad.addColorStop(0, "#020611");
+      skyGrad.addColorStop(0.58, "#071326");
+      skyGrad.addColorStop(1, "#10213b");
       g.fillStyle = skyGrad;
       g.fillRect(0, 0, BASE_W, horizonY);
 
@@ -94,43 +121,6 @@
       iceGrad.addColorStop(1, "#030710");
       g.fillStyle = iceGrad;
       g.fillRect(0, horizonY, BASE_W, BASE_H - horizonY);
-
-      const aurora = document.createElement("canvas");
-      aurora.width = BASE_W;
-      aurora.height = 240;
-      const ag = aurora.getContext("2d");
-
-      const band1 = ag.createLinearGradient(0, 0, BASE_W, 0);
-      band1.addColorStop(0, "rgba(25, 190, 165, 0.05)");
-      band1.addColorStop(0.25, "rgba(45, 215, 185, 0.22)");
-      band1.addColorStop(0.55, "rgba(95, 110, 225, 0.14)");
-      band1.addColorStop(0.82, "rgba(45, 205, 180, 0.24)");
-      band1.addColorStop(1, "rgba(25, 140, 210, 0.05)");
-
-      ag.beginPath();
-      ag.moveTo(0, 0);
-      for (let x = 0; x <= BASE_W; x += 32) {
-        const y = 72 + Math.sin(x * 0.008) * 28 + Math.cos(x * 0.019) * 14;
-        ag.lineTo(x, y);
-      }
-      ag.lineTo(BASE_W, 185);
-      for (let x = BASE_W; x >= 0; x -= 32) {
-        const y = 135 + Math.cos(x * 0.007 + 1.1) * 34;
-        ag.lineTo(x, y);
-      }
-      ag.closePath();
-      ag.fillStyle = band1;
-      ag.fill();
-
-      const mask = ag.createLinearGradient(0, 0, 0, 240);
-      mask.addColorStop(0, "rgba(0,0,0,0.95)");
-      mask.addColorStop(0.75, "rgba(0,0,0,0.35)");
-      mask.addColorStop(1, "rgba(0,0,0,0)");
-      ag.globalCompositeOperation = "destination-in";
-      ag.fillStyle = mask;
-      ag.fillRect(0, 0, BASE_W, 240);
-
-      g.drawImage(aurora, 0, 0);
 
       const mountainPts = [
         [0, horizonY],
@@ -182,7 +172,7 @@
         "    return drift * 0.04, (height + time) % 1"
       ];
       g.font = "13px Consolas, Menlo, Monaco, monospace";
-      g.fillStyle = "rgba(165, 205, 238, 0.38)";
+      g.fillStyle = "rgba(165, 205, 238, 0.34)";
       codeLines.forEach((line, idx) => {
         if (line) g.fillText(line, 36, 132 + idx * 21);
       });
@@ -191,6 +181,53 @@
     }
 
     const BG_CANVAS = buildBackground();
+
+    function drawDynamicAurora(time) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+
+      // 1. 柔和极光底色波浪
+      const ribbonGrad = ctx.createLinearGradient(0, 0, BASE_W, 0);
+      ribbonGrad.addColorStop(0, "rgba(24, 180, 165, 0.06)");
+      ribbonGrad.addColorStop(0.22, "rgba(42, 225, 190, 0.22)");
+      ribbonGrad.addColorStop(0.52, "rgba(92, 128, 245, 0.18)");
+      ribbonGrad.addColorStop(0.78, "rgba(168, 102, 238, 0.22)");
+      ribbonGrad.addColorStop(1, "rgba(32, 185, 205, 0.08)");
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let x = 0; x <= BASE_W; x += 24) {
+        const y = 78 + Math.sin(x * 0.007 + time * 0.45) * 34 + Math.cos(x * 0.016 - time * 0.3) * 16;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(BASE_W, 245);
+      for (let x = BASE_W; x >= 0; x -= 24) {
+        const y = 165 + Math.cos(x * 0.006 - time * 0.38 + 1.1) * 42;
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = ribbonGrad;
+      ctx.fill();
+
+      // 2. 双层垂落极光光丝缓慢漂移
+      const layers = [
+        { yBase: 14, h: 255, scaleX: 1.45, speed: 16, sway: 18, alpha: 0.78 },
+        { yBase: 28, h: 220, scaleX: 1.2, speed: -11, sway: 24, alpha: 0.56 }
+      ];
+      for (let l = 0; l < layers.length; l++) {
+        const ly = layers[l];
+        const tileW = auroraCurtain.width * ly.scaleX;
+        const shift = ((time * ly.speed) % tileW + tileW) % tileW;
+        ctx.globalAlpha = ly.alpha;
+        for (let k = -1; k <= 2; k++) {
+          const x = k * tileW - shift;
+          const y = ly.yBase + Math.sin(time * 0.65 + k * 1.4 + l) * ly.sway;
+          ctx.drawImage(auroraCurtain, x, y, tileW, ly.h);
+        }
+      }
+
+      ctx.restore();
+    }
 
     const treeParticles = Array.from({ length: 1950 }, () => {
       const t = Math.pow(Math.random(), 0.9);
@@ -294,7 +331,6 @@
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
-      // 柔和外晕（压低半径与透明度，避免树顶过曝）
       const outerR = climbing ? 26 : 42 * pulse;
       const outerGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, outerR);
       outerGrad.addColorStop(0, "rgba(225, 246, 255, 0.45)");
@@ -305,7 +341,6 @@
       ctx.arc(sx, sy, outerR, 0, Math.PI * 2);
       ctx.fill();
 
-      // 六角芒星：3 组穿过中心的射线（0°、60°、120°）
       const s = climbing ? 0.35 : clamp01(settleProgress);
       const rayLen = (climbing ? 20 : 44 + 12 * pulse) * (0.45 + 0.55 * s);
       const rayAlpha = climbing ? 0.45 : 0.62 * shimmer * s;
@@ -316,7 +351,6 @@
         drawHexRay(sx, sy, len, 1.45, ang, rayAlpha);
       }
 
-      // 中心克制星核
       const coreR = climbing ? 6.5 : 8.5 * pulse;
       const coreGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, coreR);
       coreGrad.addColorStop(0, "rgba(245, 252, 255, 0.75)");
@@ -400,6 +434,7 @@
 
       ctx.globalCompositeOperation = "source-over";
       ctx.drawImage(BG_CANVAS, 0, 0);
+      drawDynamicAurora(time);
 
       const cx = BASE_W * 0.5;
       const baseY = BASE_H * 0.77;
