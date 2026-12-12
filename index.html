@@ -139,36 +139,36 @@
       };
     });
 
-    // 多道并行流星雨池
+    // 慢速多道流星雨池
     const meteors = Array.from({ length: 6 }, (_, i) => ({
       active: false,
-      timer: 0.6 + i * 1.25 + Math.random() * 1.2,
+      timer: 0.7 + i * 1.35 + Math.random() * 1.2,
       x: 0,
       y: 0,
       vx: 0,
       vy: 0,
-      tailFactor: 0.16,
-      width: 1.8,
-      peakAlpha: 0.85,
+      tailFactor: 0.42,
+      width: 1.6,
+      peakAlpha: 0.82,
       life: 0,
-      maxLife: 0.9
+      maxLife: 2.2
     }));
 
     function spawnMeteor(m) {
-      const skyH = baseH * (isPortrait ? 0.56 : 0.44);
+      const skyH = baseH * (isPortrait ? 0.50 : 0.38);
       m.active = true;
-      m.x = baseW * (0.05 + Math.random() * 0.92);
+      m.x = baseW * (0.06 + Math.random() * 0.90);
       m.y = baseH * 0.02 + Math.random() * skyH;
       const dir = Math.random() < 0.82 ? 1 : -1;
-      const angle = dir > 0 ? 0.42 + Math.random() * 0.34 : Math.PI - (0.42 + Math.random() * 0.34);
-      const speed = (isPortrait ? 420 : 540) + Math.random() * 340;
+      const angle = dir > 0 ? 0.36 + Math.random() * 0.28 : Math.PI - (0.36 + Math.random() * 0.28);
+      const speed = (isPortrait ? 145 : 175) + Math.random() * 115;
       m.vx = Math.cos(angle) * speed;
       m.vy = Math.sin(angle) * speed;
-      m.tailFactor = 0.13 + Math.random() * 0.11;
-      m.width = 1.2 + Math.random() * 1.4;
-      m.peakAlpha = 0.55 + Math.random() * 0.38;
+      m.tailFactor = 0.34 + Math.random() * 0.22;
+      m.width = 1.2 + Math.random() * 1.1;
+      m.peakAlpha = 0.52 + Math.random() * 0.34;
       m.life = 0;
-      m.maxLife = 0.58 + Math.random() * 0.52;
+      m.maxLife = 1.8 + Math.random() * 1.4;
     }
 
     function drawSkyAndMeteors(time, dt) {
@@ -190,7 +190,7 @@
           m.timer -= dt;
           if (m.timer <= 0) {
             spawnMeteor(m);
-            m.timer = 1.8 + Math.random() * 4.2;
+            m.timer = 2.2 + Math.random() * 4.2;
           }
           continue;
         }
@@ -221,7 +221,7 @@
         ctx.lineTo(m.x, m.y);
         ctx.stroke();
 
-        drawScaledSprite(S_WHITE, m.x, m.y, m.width * 6.5, alpha * 0.72);
+        drawScaledSprite(S_WHITE, m.x, m.y, m.width * 6.2, alpha * 0.68);
       }
 
       ctx.restore();
