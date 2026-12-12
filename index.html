@@ -74,31 +74,24 @@
       return ((a % twoPi) + twoPi) % twoPi;
     }
 
-    // 预生成动态极光所需的竖向光丝纹理
-    const auroraCurtain = document.createElement("canvas");
-    auroraCurtain.width = 960;
-    auroraCurtain.height = 300;
-    {
-      const ag = auroraCurtain.getContext("2d");
-      const rays = 320;
-      for (let i = 0; i < rays; i++) {
-        const x = (i / rays) * auroraCurtain.width;
-        const wRay = 1.8 + Math.random() * 5.2;
-        const hRay = 135 + Math.random() * 155;
-        const pick = Math.random();
-        const rgb =
-          pick < 0.44 ? "46, 228, 196" :
-          pick < 0.78 ? "56, 168, 255" :
-                          "158, 114, 245";
-        const grad = ag.createLinearGradient(0, 0, 0, hRay);
-        grad.addColorStop(0, "rgba(0,0,0,0)");
-        grad.addColorStop(0.18, `rgba(${rgb}, ${0.14 + Math.random() * 0.22})`);
-        grad.addColorStop(0.62, `rgba(${rgb}, ${0.08 + Math.random() * 0.14})`);
-        grad.addColorStop(1, "rgba(0,0,0,0)");
-        ag.fillStyle = grad;
-        ag.fillRect(x, 0, wRay, hRay);
-      }
-    }
+    // 颗粒感极光幕布粒子（沿波浪拱形垂落，还原参考图质感）
+    const auroraDots = Array.from({ length: 1650 }, () => {
+      const u = Math.random();
+      const depth = Math.pow(Math.random(), 0.72); // 0=拱顶亮线, 1=向下垂落衰减
+      const colorPick = Math.random();
+      const rgb =
+        colorPick < 0.56 ? "56, 224, 188" :
+        colorPick < 0.82 ? "68, 178, 255" :
+                         "154, 122, 245";
+      return {
+        u,
+        depth,
+        rgb,
+        size: 0.7 + Math.random() * 1.9,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.12 + Math.random() * 0.25
+      };
+    });
 
     // 静态底景：夜空 + 冰湖 + 远山 + 左侧装饰代码
     function buildBackground() {
@@ -109,9 +102,9 @@
       const horizonY = Math.floor(BASE_H * 0.72);
 
       const skyGrad = g.createLinearGradient(0, 0, 0, horizonY);
-      skyGrad.addColorStop(0, "#020611");
-      skyGrad.addColorStop(0.58, "#071326");
-      skyGrad.addColorStop(1, "#10213b");
+      skyGrad.addColorStop(0, "#02050e");
+      skyGrad.addColorStop(0.6, "#061122");
+      skyGrad.addColorStop(1, "#0d1d34");
       g.fillStyle = skyGrad;
       g.fillRect(0, 0, BASE_W, horizonY);
 
@@ -182,48 +175,32 @@
 
     const BG_CANVAS = buildBackground();
 
-    function drawDynamicAurora(time) {
+    function drawParticleAurora(time) {
       ctx.save();
-      ctx.globalCompositeOperation = "screen";
+      ctx.globalCompositeOperation = "lighter";
 
-      // 1. 柔和极光底色波浪
-      const ribbonGrad = ctx.createLinearGradient(0, 0, BASE_W, 0);
-      ribbonGrad.addColorStop(0, "rgba(24, 180, 165, 0.06)");
-      ribbonGrad.addColorStop(0.22, "rgba(42, 225, 190, 0.22)");
-      ribbonGrad.addColorStop(0.52, "rgba(92, 128, 245, 0.18)");
-      ribbonGrad.addColorStop(0.78, "rgba(168, 102, 238, 0.22)");
-      ribbonGrad.addColorStop(1, "rgba(32, 185, 205, 0.08)");
+      const horizonY = BASE_H * 0.72;
+      for (const d of auroraDots) {
+        const u = (d.u + time * 0.012 * d.speed) % 1;
+        const x = u * BASE_W;
 
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      for (let x = 0; x <= BASE_W; x += 24) {
-        const y = 78 + Math.sin(x * 0.007 + time * 0.45) * 34 + Math.cos(x * 0.016 - time * 0.3) * 16;
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(BASE_W, 245);
-      for (let x = BASE_W; x >= 0; x -= 24) {
-        const y = 165 + Math.cos(x * 0.006 - time * 0.38 + 1.1) * 42;
-        ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      ctx.fillStyle = ribbonGrad;
-      ctx.fill();
+        // 双拱形波浪轮廓
+        const arch1 = Math.sin(u * Math.PI * 2.2 - 0.5 + time * 0.18) * 68;
+        const arch2 = Math.cos(u * Math.PI * 4.4 + 1.1 - time * 0.12) * 28;
+        const crestY = 155 - arch1 - arch2;
 
-      // 2. 双层垂落极光光丝缓慢漂移
-      const layers = [
-        { yBase: 14, h: 255, scaleX: 1.45, speed: 16, sway: 18, alpha: 0.78 },
-        { yBase: 28, h: 220, scaleX: 1.2, speed: -11, sway: 24, alpha: 0.56 }
-      ];
-      for (let l = 0; l < layers.length; l++) {
-        const ly = layers[l];
-        const tileW = auroraCurtain.width * ly.scaleX;
-        const shift = ((time * ly.speed) % tileW + tileW) % tileW;
-        ctx.globalAlpha = ly.alpha;
-        for (let k = -1; k <= 2; k++) {
-          const x = k * tileW - shift;
-          const y = ly.yBase + Math.sin(time * 0.65 + k * 1.4 + l) * ly.sway;
-          ctx.drawImage(auroraCurtain, x, y, tileW, ly.h);
-        }
+        const curtainDrop = (135 + 85 * Math.sin(u * Math.PI * 3.0 + d.phase * 0.2)) * d.depth;
+        const y = crestY + curtainDrop;
+        if (y > horizonY - 8) continue;
+
+        const twinkle = 0.45 + 0.55 * Math.sin(time * 1.8 + d.phase + u * 24);
+        const fade = (1 - d.depth) * (1 - d.depth * 0.65);
+        const alpha = fade * twinkle * 0.42;
+
+        ctx.fillStyle = `rgba(${d.rgb}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, d.size * (0.75 + (1 - d.depth) * 0.55), 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();
@@ -434,7 +411,7 @@
 
       ctx.globalCompositeOperation = "source-over";
       ctx.drawImage(BG_CANVAS, 0, 0);
-      drawDynamicAurora(time);
+      drawParticleAurora(time);
 
       const cx = BASE_W * 0.5;
       const baseY = BASE_H * 0.77;
