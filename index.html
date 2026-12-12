@@ -67,7 +67,7 @@
       bg.width = BASE_W;
       bg.height = BASE_H;
       const g = bg.getContext("2d");
-      const horizonY = Math.floor(BASE_H * 0.76);
+      const horizonY = Math.floor(BASE_H * 0.72);
 
       const skyGrad = g.createLinearGradient(0, 0, 0, horizonY);
       skyGrad.addColorStop(0, "#030712");
@@ -77,8 +77,9 @@
       g.fillRect(0, 0, BASE_W, horizonY);
 
       const iceGrad = g.createLinearGradient(0, horizonY, 0, BASE_H);
-      iceGrad.addColorStop(0, "#0d1b30");
-      iceGrad.addColorStop(1, "#040912");
+      iceGrad.addColorStop(0, "#122642");
+      iceGrad.addColorStop(0.45, "#0b182c");
+      iceGrad.addColorStop(1, "#030710");
       g.fillStyle = iceGrad;
       g.fillRect(0, horizonY, BASE_W, BASE_H - horizonY);
 
@@ -179,7 +180,7 @@
 
     const BG_CANVAS = buildBackground();
 
-    const treeParticles = Array.from({ length: 1850 }, () => {
+    const treeParticles = Array.from({ length: 1950 }, () => {
       const t = Math.pow(Math.random(), 0.9);
       const tierWave = 1.0 + 0.15 * Math.sin(t * 34.0);
       const radial = (0.22 + 0.78 * Math.pow(Math.random(), 0.52)) * tierWave;
@@ -194,8 +195,8 @@
       };
     });
 
-    const ornaments = Array.from({ length: 34 }, (_, i) => {
-      const t = 0.18 + (i / 34.0) * 0.76;
+    const ornaments = Array.from({ length: 36 }, (_, i) => {
+      const t = 0.16 + (i / 36.0) * 0.78;
       return {
         t,
         heightFromBase: 1.0 - t,
@@ -204,23 +205,32 @@
       };
     });
 
+    // 地面同心星轨波纹（向外延展填充底部）
     const groundRipples = [];
-    [1.08, 1.28, 1.48, 1.68].forEach((ringR, ringIdx) => {
-      const count = 110 + ringIdx * 30;
+    [1.08, 1.30, 1.54, 1.80, 2.08, 2.38].forEach((ringR, ringIdx) => {
+      const count = 110 + ringIdx * 28;
       for (let i = 0; i < count; i++) {
         groundRipples.push({
           ringR,
           ringIdx,
           angle: (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.04,
-          speed: (0.14 - ringIdx * 0.018) * (ringIdx % 2 ? -1 : 1),
-          bright: Math.random() > 0.78
+          speed: (0.14 - ringIdx * 0.015) * (ringIdx % 2 ? -1 : 1),
+          bright: Math.random() > 0.76
         });
       }
     });
 
-    const airDust = Array.from({ length: 90 }, () => ({
+    // 底部冰面散射星尘与倒影光点
+    const floorScatter = Array.from({ length: 240 }, () => ({
+      x: (Math.random() - 0.5) * BASE_W * 0.82,
+      z: 35 + Math.random() * 230,
+      phase: Math.random() * Math.PI * 2,
+      bright: Math.random() > 0.72
+    }));
+
+    const airDust = Array.from({ length: 110 }, () => ({
       x: Math.random() * BASE_W,
-      y: Math.random() * BASE_H * 0.8,
+      y: Math.random() * BASE_H * 0.96,
       vy: 7 + Math.random() * 12,
       phase: Math.random() * Math.PI * 2
     }));
@@ -235,7 +245,7 @@
       const scale = fov / (camZ - z);
       return {
         sx: cx + x * scale,
-        sy: baseY - y * scale + z * 0.12
+        sy: baseY - y * scale + z * 0.22
       };
     }
 
@@ -364,9 +374,9 @@
       ctx.drawImage(BG_CANVAS, 0, 0);
 
       const cx = BASE_W * 0.5;
-      const baseY = BASE_H * 0.76;
-      const treeH = 405.0;
-      const maxR = 205.0;
+      const baseY = BASE_H * 0.77;
+      const treeH = 425.0;
+      const maxR = 215.0;
 
       const starPose = getClimbingStarPose(time, cx, baseY, treeH, maxR);
       const revealFront = starPose.hNorm;
@@ -374,18 +384,40 @@
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
+      // 树底冰面柔和反光带（填补下半部视觉）
       const floorReveal = clamp01(time / 1.4);
+      const reflGrad = ctx.createRadialGradient(cx, baseY + 62, 10, cx, baseY + 68, 430);
+      reflGrad.addColorStop(0, `rgba(65, 160, 255, ${0.24 * floorReveal})`);
+      reflGrad.addColorStop(0.55, `rgba(30, 95, 190, ${0.1 * floorReveal})`);
+      reflGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = reflGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY + 68, 440, 115, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 底部冰面散射星尘
+      for (const fs of floorScatter) {
+        const tw = 0.35 + 0.65 * Math.sin(time * 2.2 + fs.phase);
+        const fy = baseY + fs.z * 0.52;
+        if (fy > BASE_H) continue;
+        ctx.globalAlpha = floorReveal * tw * (1 - fs.z / 300) * 0.65;
+        const sp = fs.bright ? GLOW_ICE_MD : GLOW_ICE_SM;
+        ctx.drawImage(sp, cx + fs.x - sp.width * 0.5, fy - sp.height * 0.5);
+      }
+
+      // 地面同心星轨波纹
       for (const rp of groundRipples) {
-        const ringAlpha = clamp01((floorReveal - rp.ringIdx * 0.14) / 0.45);
+        const ringAlpha = clamp01((floorReveal - rp.ringIdx * 0.11) / 0.42);
         if (ringAlpha <= 0.01) continue;
         const a = rp.angle + time * rp.speed;
         const r = maxR * rp.ringR;
         const { sx, sy } = project3D(Math.cos(a) * r, 0, Math.sin(a) * r, cx, baseY);
         const sp = rp.bright ? GLOW_ICE_MD : GLOW_ICE_SM;
-        ctx.globalAlpha = ringAlpha;
+        ctx.globalAlpha = ringAlpha * (1 - rp.ringIdx * 0.11);
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
+      // 树体 3D 粒子
       for (const p of treeParticles) {
         const appear = clamp01((revealFront - p.heightFromBase * 0.92 + 0.08) / 0.18);
         if (appear <= 0.01) continue;
@@ -404,6 +436,7 @@
         ctx.drawImage(sp, sx - sp.width * 0.5, sy - sp.height * 0.5);
       }
 
+      // 螺旋银白主光带
       const spiralSteps = 320;
       for (let i = 0; i < spiralSteps; i++) {
         const t = i / spiralSteps;
@@ -424,6 +457,7 @@
         }
       }
 
+      // 彩色宝石挂球
       for (const o of ornaments) {
         const appear = clamp01((revealFront - o.heightFromBase + 0.06) / 0.14);
         if (appear <= 0.01) continue;
@@ -440,10 +474,11 @@
         }
       }
 
+      // 空中雪尘
       ctx.globalAlpha = clamp01(time / 2.2);
       for (const d of airDust) {
         d.y += d.vy * dt;
-        if (d.y > BASE_H * 0.78) d.y = 0;
+        if (d.y > BASE_H * 0.98) d.y = 0;
         const dx = d.x + Math.sin(time * 0.9 + d.phase) * 10;
         ctx.drawImage(GLOW_ICE_SM, dx - GLOW_ICE_SM.width * 0.5, d.y - GLOW_ICE_SM.height * 0.5);
       }
