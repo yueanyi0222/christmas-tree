@@ -33,6 +33,7 @@
       transition: opacity 0.7s ease;
       text-shadow: 0 0 14px rgba(86, 186, 255, 0.55);
       z-index: 5;
+      white-space: nowrap;
     }
     .star-hint.visible { opacity: 1; }
 
@@ -125,7 +126,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 12px;
+    }
+    .story-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
     .story-dots { display: flex; gap: 8px; }
     .story-dot {
@@ -143,6 +150,89 @@
       cursor: pointer;
     }
     .story-btn:disabled { opacity: 0.32; cursor: default; }
+
+    .surprise-btn {
+      display: none;
+      background: linear-gradient(135deg, rgba(255, 214, 118, 0.28), rgba(92, 194, 255, 0.26));
+      border: 1px solid rgba(255, 228, 156, 0.72);
+      color: #fff8e2;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(255, 206, 102, 0.32);
+      animation: surprisePulse 2.2s ease-in-out infinite;
+    }
+    .surprise-btn.visible { display: inline-flex; align-items: center; gap: 6px; }
+    @keyframes surprisePulse {
+      0%, 100% { box-shadow: 0 0 18px rgba(255, 206, 102, 0.28); transform: translateY(0); }
+      50% { box-shadow: 0 0 32px rgba(145, 224, 255, 0.52); transform: translateY(-1px); }
+    }
+
+    .photo-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(2, 8, 18, 0.84);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .photo-modal.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .photo-frame {
+      position: relative;
+      max-width: min(86vw, 400px);
+      width: 100%;
+      padding: 14px 14px 20px;
+      border-radius: 16px;
+      background: rgba(242, 249, 255, 0.96);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(105, 198, 255, 0.32);
+      transform: scale(0.94);
+      transition: transform 0.35s ease;
+    }
+    .photo-modal.open .photo-frame {
+      transform: scale(1);
+    }
+    .photo-frame img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #0c192c;
+    }
+    .photo-caption {
+      margin-top: 12px;
+      text-align: center;
+      color: #16283e;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+    .photo-close {
+      position: absolute;
+      top: -14px;
+      right: -14px;
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid rgba(170, 224, 255, 0.45);
+      background: rgba(10, 22, 42, 0.92);
+      color: #eef8ff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -165,9 +255,20 @@
     <div class="story-nav">
       <button id="prevBtn" class="story-btn" type="button">上一页</button>
       <div id="storyDots" class="story-dots"></div>
-      <button id="nextBtn" class="story-btn" type="button">下一页</button>
+      <div class="story-actions">
+        <button id="nextBtn" class="story-btn" type="button">下一页</button>
+        <button id="surpriseBtn" class="surprise-btn" type="button">✦ 惊喜 · 照片圣诞树</button>
+      </div>
     </div>
   </section>
+
+  <div id="photoModal" class="photo-modal" aria-hidden="true">
+    <div class="photo-frame">
+      <button id="photoClose" class="photo-close" type="button" aria-label="关闭">×</button>
+      <img id="photoPreviewImg" src="" alt="回忆照片" />
+      <div id="photoCaption" class="photo-caption"></div>
+    </div>
+  </div>
 
   <script>
     const canvas = document.getElementById("scene");
@@ -181,13 +282,18 @@
     const storyDots = document.getElementById("storyDots");
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
+    const surpriseBtn = document.getElementById("surpriseBtn");
     const backBtn = document.getElementById("backBtn");
+    const photoModal = document.getElementById("photoModal");
+    const photoClose = document.getElementById("photoClose");
+    const photoPreviewImg = document.getElementById("photoPreviewImg");
+    const photoCaption = document.getElementById("photoCaption");
 
     const STORY_PAGES = [
       {
         chapter: "CHAPTER 01 · 我们的开始",
         title: "和平精英",
-        body: "17 . 11 . 2026 第一次认识 第一次加好友 第一次一起打游戏。\n18 . 11 . 2026 加ig 还跟仙人掌讲 \n 28 . 11 . 2026 你告白我们就开始了地下情哈哈哈 "
+        body: "17 . 11 . 2026第一次认识 第一次加好友 第一次一起打游戏。\n18 . 11 . 2026 加ig 还跟仙人掌讲 \n 28 . 11 . 2026 你告白我们就开始了地下情哈哈哈 "
       },
       {
         chapter: "CHAPTER 02 · 现在的我们",
@@ -201,17 +307,121 @@
       }
     ];
 
+    function makePlaceholderPhoto(title, subtitle, c1, c2) {
+      const c = document.createElement("canvas");
+      c.width = 480;
+      c.height = 360;
+      const g = c.getContext("2d");
+      const grad = g.createLinearGradient(0, 0, 480, 360);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 480, 360);
+
+      for (let i = 0; i < 42; i++) {
+        g.fillStyle = `rgba(220, 244, 255, ${0.15 + (i % 5) * 0.12})`;
+        g.beginPath();
+        g.arc((i * 97) % 480, (i * 53) % 360, 1.5 + (i % 3), 0, Math.PI * 2);
+        g.fill();
+      }
+      g.strokeStyle = "rgba(180, 230, 255, 0.35)";
+      g.lineWidth = 2;
+      g.strokeRect(22, 22, 436, 316);
+
+      g.fillStyle = "#f2faff";
+      g.font = '600 30px "PingFang SC", sans-serif';
+      g.textAlign = "center";
+      g.fillText(title, 240, 168);
+      g.fillStyle = "rgba(195, 232, 255, 0.85)";
+      g.font = '400 18px "PingFang SC", sans-serif';
+      g.fillText(subtitle, 240, 210);
+      return c.toDataURL("image/png");
+    }
+
+    const PHOTO_EXT = "png";
+    const PHOTO_CAPTIONS = [
+      "照片 01 · 17.11.2026 初次并肩",
+      "照片 02 · 第一次加好友",
+      "照片 03 · 18.11.2026 加了 IG",
+      "照片 04 · 跟仙人掌分享",
+      "照片 05 · 28.11.2026 告白时刻",
+      "照片 06 · 地下情启动",
+      "照片 07 · 日常打电话",
+      "照片 08 · 聊天时光",
+      "照片 09 · 做工也想你",
+      "照片 10 · 一起走向未来"
+    ];
+
+    const TREE_PHOTOS = PHOTO_CAPTIONS.map((caption, i) => {
+      const n = i + 1;
+      return {
+        caption,
+        src: `./picture/png${n}.${PHOTO_EXT}`,
+        fallbackSrc: makePlaceholderPhoto(`PNG ${n}`, caption, "#0c2548", "#2368b0")
+      };
+    });
+
+    const photoNodes = TREE_PHOTOS.map((item, idx) => {
+      const img = new Image();
+      img.src = item.src;
+      img.onerror = () => {
+        if (!img.dataset.fallbackApplied) {
+          img.dataset.fallbackApplied = "1";
+          img.src = item.fallbackSrc;
+        }
+      };
+      const ratio = TREE_PHOTOS.length > 1 ? idx / (TREE_PHOTOS.length - 1) : 0.5;
+      const t = 0.18 + ratio * 0.68;
+      const angle = idx * 2.39996 + 0.35;
+      const tilt = (idx % 2 === 0 ? -1 : 1) * (0.05 + (idx % 3) * 0.025);
+      return {
+        ...item,
+        img,
+        t,
+        h: 1 - t,
+        angle,
+        tilt,
+        phase: idx * 0.95,
+        screenBox: null
+      };
+    });
+
     let storyIndex = 0;
     let inStory = false;
     let transitioning = false;
+    let photosUnlocked = false;
+    let photoRevealTime = 0;
+
+    function openPhotoModal(node) {
+      photoPreviewImg.onerror = () => {
+        photoPreviewImg.onerror = null;
+        photoPreviewImg.src = node.fallbackSrc;
+      };
+      photoPreviewImg.src = node.src;
+      photoCaption.textContent = node.caption;
+      photoModal.classList.add("open");
+      photoModal.setAttribute("aria-hidden", "false");
+    }
+
+    function closePhotoModal() {
+      photoModal.classList.remove("open");
+      photoModal.setAttribute("aria-hidden", "true");
+    }
+
+    photoClose.addEventListener("click", closePhotoModal);
+    photoModal.addEventListener("click", (e) => {
+      if (e.target === photoModal) closePhotoModal();
+    });
 
     function renderStoryPage() {
       const p = STORY_PAGES[storyIndex];
+      const isLastPage = storyIndex === STORY_PAGES.length - 1;
       storyChapter.textContent = p.chapter;
       storyTitle.textContent = p.title;
       storyBody.textContent = p.body;
       prevBtn.disabled = storyIndex === 0;
-      nextBtn.textContent = storyIndex === STORY_PAGES.length - 1 ? "重新阅读" : "下一页";
+      nextBtn.style.display = isLastPage ? "none" : "inline-flex";
+      surpriseBtn.classList.toggle("visible", isLastPage);
       Array.from(storyDots.children).forEach((dot, idx) => dot.classList.toggle("active", idx === storyIndex));
     }
 
@@ -247,21 +457,37 @@
       }, 360);
     }
 
-    function exitStory() {
+    function exitStory(unlockPhotos = false) {
       if (!inStory || transitioning) return;
       transitioning = true;
+
+      if (unlockPhotos) {
+        warpFlash.style.setProperty("--wx", "50%");
+        warpFlash.style.setProperty("--wy", "48%");
+        warpFlash.classList.add("active");
+      }
+
       storyLayer.classList.remove("open");
       storyLayer.setAttribute("aria-hidden", "true");
-      startNow = performance.now();
-      setTimeout(() => { inStory = false; transitioning = false; }, 420);
+
+      const now = performance.now();
+      startNow = now;
+      if (unlockPhotos) {
+        photosUnlocked = true;
+        photoRevealTime = now;
+      }
+
+      setTimeout(() => {
+        warpFlash.classList.remove("active");
+        inStory = false;
+        transitioning = false;
+      }, 420);
     }
 
     prevBtn.addEventListener("click", () => { if (storyIndex > 0) { storyIndex--; renderStoryPage(); } });
-    nextBtn.addEventListener("click", () => {
-      if (storyIndex < STORY_PAGES.length - 1) { storyIndex++; renderStoryPage(); }
-      else { storyIndex = 0; renderStoryPage(); }
-    });
-    backBtn.addEventListener("click", exitStory);
+    nextBtn.addEventListener("click", () => { if (storyIndex < STORY_PAGES.length - 1) { storyIndex++; renderStoryPage(); } });
+    surpriseBtn.addEventListener("click", () => exitStory(true));
+    backBtn.addEventListener("click", () => exitStory(false));
 
     let touchStartX = 0;
     storyLayer.addEventListener("touchstart", (e) => { touchStartX = e.changedTouches[0].clientX; }, { passive: true });
@@ -272,10 +498,14 @@
     }, { passive: true });
 
     window.addEventListener("keydown", (e) => {
+      if (photoModal.classList.contains("open")) {
+        if (e.key === "Escape") closePhotoModal();
+        return;
+      }
       if (inStory) {
         if (e.key === "ArrowRight" && storyIndex < STORY_PAGES.length - 1) { storyIndex++; renderStoryPage(); }
         else if (e.key === "ArrowLeft" && storyIndex > 0) { storyIndex--; renderStoryPage(); }
-        else if (e.key === "Escape") exitStory();
+        else if (e.key === "Escape") exitStory(false);
       } else if (e.key === "Enter") {
         enterStory();
       }
@@ -582,6 +812,90 @@
       return { sx: pos.sx, sy: pos.sy, climbing: raw < 1, settle: raw >= 1 ? clamp01((time - CLIMB_DURATION) / 0.75) : 0, hNorm: ease };
     }
 
+    function drawTreePhotos(now, time, cx, baseY, treeH, maxR) {
+      if (!photosUnlocked) {
+        for (const node of photoNodes) node.screenBox = null;
+        return;
+      }
+
+      const elapsedSinceReveal = Math.max(0, (now - photoRevealTime) * 0.001);
+
+      const projected = photoNodes.map((node, idx) => {
+        const ang = node.angle + time * 0.16;
+        const r = node.t * maxR * 0.96;
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        const y = node.h * treeH;
+        const pos = project3D(x, y, z, cx, baseY);
+        return { node, idx, z, pos };
+      });
+
+      projected.sort((a, b) => a.z - b.z);
+
+      for (const { node, idx, z, pos } of projected) {
+        const appear = clamp01((elapsedSinceReveal - (0.25 + idx * 0.18)) / 0.65);
+        if (appear <= 0.01) {
+          node.screenBox = null;
+          continue;
+        }
+
+        const depthAlpha = clamp01(0.55 + ((z + maxR) / (maxR * 2)) * 0.45);
+        const alpha = appear * depthAlpha;
+        const cardW = (isPortrait ? 64 : 58) * pos.scale;
+        const cardH = cardW * 0.86;
+        const sway = node.tilt + Math.sin(time * 2.1 + node.phase) * 0.045;
+
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = alpha;
+        ctx.translate(pos.sx, pos.sy);
+
+        ctx.strokeStyle = "rgba(180, 232, 255, 0.72)";
+        ctx.lineWidth = Math.max(1, 1.3 * pos.scale);
+        ctx.beginPath();
+        ctx.moveTo(0, -cardH * 0.5 - 11 * pos.scale);
+        ctx.lineTo(0, -cardH * 0.5);
+        ctx.stroke();
+
+        ctx.rotate(sway);
+
+        ctx.shadowColor = "rgba(96, 196, 255, 0.55)";
+        ctx.shadowBlur = 14 * pos.scale;
+        ctx.fillStyle = "rgba(242, 249, 255, 0.94)";
+        const pad = 3.6 * pos.scale;
+        const bottomPad = 10 * pos.scale;
+        const r = 4 * pos.scale;
+        const x0 = -cardW * 0.5;
+        const y0 = -cardH * 0.5;
+        ctx.beginPath();
+        ctx.roundRect(x0, y0, cardW, cardH, r);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        const imgW = cardW - pad * 2;
+        const imgH = cardH - pad - bottomPad;
+        if (node.img.complete && node.img.naturalWidth > 0) {
+          ctx.drawImage(node.img, x0 + pad, y0 + pad, imgW, imgH);
+        } else {
+          ctx.fillStyle = "#102848";
+          ctx.fillRect(x0 + pad, y0 + pad, imgW, imgH);
+        }
+
+        ctx.fillStyle = "rgba(70, 150, 225, 0.65)";
+        ctx.beginPath();
+        ctx.arc(0, y0 + cardH - bottomPad * 0.48, Math.max(1.2, 1.7 * pos.scale), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        const halfW = (cardW * 0.58 * viewScale) / dpr;
+        const halfH = (cardH * 0.58 * viewScale) / dpr;
+        const sx = (viewOffsetX + pos.sx * viewScale) / dpr;
+        const sy = (viewOffsetY + pos.sy * viewScale) / dpr;
+        node.screenBox = { x: sx, y: sy, halfW, halfH, z };
+      }
+    }
+
     let lastStarScreen = { x: 0, y: 0, settled: false };
 
     function drawHexStar(pose, time) {
@@ -638,7 +952,25 @@
     let startNow = lastNow;
 
     canvas.addEventListener("pointerdown", (e) => {
-      if (inStory || transitioning) return;
+      if (inStory || transitioning || photoModal.classList.contains("open")) return;
+
+      if (photosUnlocked) {
+        let hitNode = null;
+        let bestZ = -Infinity;
+        for (const node of photoNodes) {
+          const b = node.screenBox;
+          if (!b) continue;
+          if (Math.abs(e.clientX - b.x) <= b.halfW && Math.abs(e.clientY - b.y) <= b.halfH && b.z > bestZ) {
+            bestZ = b.z;
+            hitNode = node;
+          }
+        }
+        if (hitNode) {
+          openPhotoModal(hitNode);
+          return;
+        }
+      }
+
       const dist = Math.hypot(e.clientX - lastStarScreen.x, e.clientY - lastStarScreen.y);
       if (lastStarScreen.settled && dist < 95) {
         enterStory(e.clientX, e.clientY);
@@ -737,10 +1069,14 @@
 
       ctx.restore();
 
+      drawTreePhotos(now, time, cx, baseY, treeH, maxR);
       drawSnow(time, dt);
       drawHexStar(pose, time);
 
       const showHint = !inStory && !transitioning && lastStarScreen.settled;
+      starHint.textContent = photosUnlocked
+        ? "点击树上10张照片查看回忆 · 点击星星重读故事"
+        : "点击闪烁的星星 · 进入故事";
       starHint.classList.toggle("visible", showHint);
 
       requestAnimationFrame(render);
