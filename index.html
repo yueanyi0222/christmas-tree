@@ -37,6 +37,26 @@
     }
     .star-hint.visible { opacity: 1; }
 
+    .photo-status {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #ffe8a8;
+      background: rgba(38, 22, 8, 0.82);
+      border: 1px solid rgba(255, 204, 102, 0.45);
+      display: none;
+      max-width: 92vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .photo-status.visible { display: block; }
+
     .warp-flash {
       position: fixed;
       inset: 0;
@@ -237,6 +257,7 @@
 </head>
 <body>
   <canvas id="scene"></canvas>
+  <div id="photoStatus" class="photo-status"></div>
   <div id="starHint" class="star-hint">点击闪烁的星星 · 进入故事</div>
   <div id="warpFlash" class="warp-flash"></div>
 
@@ -273,6 +294,7 @@
   <script>
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
+    const photoStatus = document.getElementById("photoStatus");
     const starHint = document.getElementById("starHint");
     const warpFlash = document.getElementById("warpFlash");
     const storyLayer = document.getElementById("storyLayer");
@@ -338,7 +360,6 @@
       return c.toDataURL("image/png");
     }
 
-    const PHOTO_EXT = "png";
     const PHOTO_CAPTIONS = [
       "照片 01 · 17.11.2026 初次并肩",
       "照片 02 · 第一次加好友",
@@ -352,30 +373,53 @@
       "照片 10 · 一起走向未来"
     ];
 
-    const TREE_PHOTOS = PHOTO_CAPTIONS.map((caption, i) => {
-      const n = i + 1;
-      return {
-        caption,
-        src: `./picture/png${n}.${PHOTO_EXT}`,
-        fallbackSrc: makePlaceholderPhoto(`PNG ${n}`, caption, "#0c2548", "#2368b0")
-      };
-    });
+    let loadedRealPhotos = 0;
+    const photoNodes = PHOTO_CAPTIONS.map((caption, idx) => {
+      const n = idx + 1;
+      const fallbackSrc = makePlaceholderPhoto(`PNG ${n}`, caption, "#0c2548", "#2368b0");
+      const candidates = [
+        `./picture/png ${n}.jpeg`,
+        `./picture/png ${n}.jpg`,
+        `./picture/png ${n}.png`,
+        `./picture/png${n}.jpeg`,
+        `./picture/png${n}.jpg`,
+        `./picture/png${n}.png`
+      ].map((p) => encodeURI(p));
 
-    const photoNodes = TREE_PHOTOS.map((item, idx) => {
       const img = new Image();
-      img.src = item.src;
-      img.onerror = () => {
-        if (!img.dataset.fallbackApplied) {
-          img.dataset.fallbackApplied = "1";
-          img.src = item.fallbackSrc;
+      let extIndex = 0;
+      let resolvedSrc = fallbackSrc;
+      let isRealLoaded = false;
+
+      img.onload = () => {
+        if (!isRealLoaded) {
+          isRealLoaded = true;
+          resolvedSrc = candidates[extIndex];
+          loadedRealPhotos += 1;
+          updatePhotoStatus();
         }
       };
-      const ratio = TREE_PHOTOS.length > 1 ? idx / (TREE_PHOTOS.length - 1) : 0.5;
+
+      img.onerror = () => {
+        extIndex += 1;
+        if (extIndex < candidates.length) {
+          img.src = candidates[extIndex];
+        } else {
+          img.src = fallbackSrc;
+          updatePhotoStatus();
+        }
+      };
+
+      img.src = candidates[0];
+
+      const ratio = PHOTO_CAPTIONS.length > 1 ? idx / (PHOTO_CAPTIONS.length - 1) : 0.5;
       const t = 0.18 + ratio * 0.68;
       const angle = idx * 2.39996 + 0.35;
       const tilt = (idx % 2 === 0 ? -1 : 1) * (0.05 + (idx % 3) * 0.025);
       return {
-        ...item,
+        caption,
+        fallbackSrc,
+        getSrc: () => resolvedSrc,
         img,
         t,
         h: 1 - t,
@@ -392,12 +436,24 @@
     let photosUnlocked = false;
     let photoRevealTime = 0;
 
+    function updatePhotoStatus() {
+      if (!photosUnlocked || inStory) {
+        photoStatus.classList.remove("visible");
+        return;
+      }
+      if (loadedRealPhotos === 0) {
+        photoStatus.textContent = "未读到 picture/png 1~10.jpeg（请检查路径或用本地服务器/GitHub Pages 打开）";
+        photoStatus.classList.add("visible");
+      } else if (loadedRealPhotos < photoNodes.length) {
+        photoStatus.textContent = `已加载 ${loadedRealPhotos}/${photoNodes.length} 张真实照片`;
+        photoStatus.classList.add("visible");
+      } else {
+        photoStatus.classList.remove("visible");
+      }
+    }
+
     function openPhotoModal(node) {
-      photoPreviewImg.onerror = () => {
-        photoPreviewImg.onerror = null;
-        photoPreviewImg.src = node.fallbackSrc;
-      };
-      photoPreviewImg.src = node.src;
+      photoPreviewImg.src = node.getSrc();
       photoCaption.textContent = node.caption;
       photoModal.classList.add("open");
       photoModal.setAttribute("aria-hidden", "false");
@@ -438,6 +494,7 @@
     function enterStory(clientX, clientY) {
       if (inStory || transitioning) return;
       transitioning = true;
+      photoStatus.classList.remove("visible");
       const rect = canvas.getBoundingClientRect();
       const wx = clientX != null ? ((clientX - rect.left) / rect.width) * 100 : 50;
       const wy = clientY != null ? ((clientY - rect.top) / rect.height) * 100 : 22;
@@ -481,6 +538,7 @@
         warpFlash.classList.remove("active");
         inStory = false;
         transitioning = false;
+        updatePhotoStatus();
       }, 420);
     }
 
